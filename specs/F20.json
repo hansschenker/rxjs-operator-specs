@@ -1,0 +1,344 @@
+{
+  "id": "F20",
+  "title": "Stream assembly and competition",
+  "law": "Serial assembly delays activation. Concurrent assembly forwards by arrival. A race irrevocably removes losing participants.",
+  "lifetime": "Private participant set. Enumeration can be scheduled where specified.",
+  "entries": [
+    {
+      "id": "C:concat",
+      "entrypoint": "rxjs",
+      "export": "concat",
+      "sources": [
+        "src/internal/observable/concat.ts"
+      ],
+      "params": "...inputs, scheduler?",
+      "intent": "Read each source to normal completion before opening the next.",
+      "state": "One active Branch at most. Remaining descriptions form a FIFO in argument order.",
+      "rules": [
+        [
+          "Start",
+          "Apply P:concatAll to C:from(inputList,scheduler). Empty list ends after enumeration."
+        ],
+        [
+          "Branch N(x)",
+          "emit(x)."
+        ],
+        [
+          "Branch C",
+          "Admit the next queued input when available. End only after list completion and the last Branch closes."
+        ],
+        [
+          "Branch E(e) or U",
+          "Discard waiting descriptions, close active work and fail(e) or cancel silently respectively."
+        ]
+      ],
+      "edge": "An optional scheduler controls enumeration of source descriptions. A silent first input prevents admission of every later input.",
+      "trace": "concat(of(1,2),EMPTY,of(3)) → N(1) N(2) N(3) C."
+    },
+    {
+      "id": "P:concatWith",
+      "entrypoint": "rxjs/operators",
+      "export": "concatWith",
+      "sources": [
+        "src/internal/operators/concatWith.ts"
+      ],
+      "params": "…other inputs",
+      "intent": "Wait for each input to complete before connecting the next one.",
+      "state": "List L ← [source, …other inputs]. Feed L into mergeAll(1). Cursor i ← 0, active set B ← {}, FIFO Q ← [], listed ← false.",
+      "rules": [
+        [
+          "Start",
+          "Enumerate L immediately in order."
+        ],
+        [
+          "Enumerate L[i]",
+          "Append L[i] to Q, increment i. While Q is nonempty and |B| < 1, reserve b in B and open(popFront(Q)) as b."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C",
+          "On normal finalization remove b from B. While Q is nonempty and |B| < 1, reserve a Branch and open the next queued input. Check finish."
+        ],
+        [
+          "Enumeration complete",
+          "listed ← true. Check finish."
+        ],
+        [
+          "finish when listed and B, Q both empty",
+          "end."
+        ],
+        [
+          "Any E(e) or U",
+          "Close active inputs and discard outstanding work on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A nonterminating input blocks all later openings. No scheduler is introduced.",
+      "trace": "A emits a then completes. B opens, emits b then completes → a, b, C."
+    },
+    {
+      "id": "P:concat",
+      "entrypoint": "rxjs/operators",
+      "export": "concat",
+      "sources": [
+        "src/internal/operators/concat.ts"
+      ],
+      "params": "…other inputs, [legacy scheduler S]",
+      "intent": "Wait for each input to complete before connecting the next one.",
+      "state": "List L ← [source, …other inputs]. Feed L into mergeAll(1). Cursor i ← 0, active set B ← {}, FIFO Q ← [], listed ← false.",
+      "rules": [
+        [
+          "Start",
+          "Without S enumerate L immediately in order. With S, schedule each list entry and the final list completion as successive actions."
+        ],
+        [
+          "Enumerate L[i]",
+          "Append L[i] to Q, increment i. While Q is nonempty and |B| < 1, reserve b in B and open(popFront(Q)) as b."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C",
+          "On normal finalization remove b from B. While Q is nonempty and |B| < 1, reserve a Branch and open the next queued input. Check finish."
+        ],
+        [
+          "Enumeration complete",
+          "listed ← true. Check finish."
+        ],
+        [
+          "finish when listed and B, Q both empty",
+          "end."
+        ],
+        [
+          "Any E(e) or U",
+          "Close active inputs and discard outstanding work on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A nonterminating input blocks all later openings. S controls enumeration of inputs. Each input keeps its own timing.",
+      "trace": "A emits a then completes. B opens, emits b then completes → a, b, C."
+    },
+    {
+      "id": "C:merge",
+      "entrypoint": "rxjs",
+      "export": "merge",
+      "sources": [
+        "src/internal/observable/merge.ts"
+      ],
+      "params": "...inputs, concurrent = ∞, scheduler?",
+      "intent": "Forward all values in observed arrival order with bounded or unbounded overlap.",
+      "state": "Active set B ← empty, waiting FIFO Q ← empty. k ← concurrent.",
+      "rules": [
+        [
+          "Start",
+          "No inputs gives EMPTY. One input delegates directly to innerFrom. Otherwise apply P:mergeAll(k) to C:from(inputList,scheduler)."
+        ],
+        [
+          "Input description arrives",
+          "Open it when |B| < k. Otherwise enqueue."
+        ],
+        [
+          "Branch N(x)",
+          "emit(x)."
+        ],
+        [
+          "Branch C",
+          "Free its slot, drain Q up to k and end when enumeration finished and both B and Q are empty."
+        ]
+      ],
+      "edge": "The single-input shortcut bypasses the optional scheduler and concurrency limit. For multiple inputs, scheduling controls enumeration.",
+      "trace": "merge(A,B) with a@3 and b@1 then both complete → b@1, a@3, C."
+    },
+    {
+      "id": "P:mergeWith",
+      "entrypoint": "rxjs/operators",
+      "export": "mergeWith",
+      "sources": [
+        "src/internal/operators/mergeWith.ts"
+      ],
+      "params": "…other inputs",
+      "intent": "Forward values in delivery order from the inputs that are currently connected.",
+      "state": "List L ← [source, …other inputs]. Feed L into mergeAll(∞). Cursor i ← 0, active set B ← {}, FIFO Q ← [], listed ← false.",
+      "rules": [
+        [
+          "Start",
+          "Enumerate L immediately in order."
+        ],
+        [
+          "Enumerate L[i]",
+          "Append L[i] to Q, increment i. While Q is nonempty and |B| < ∞, reserve b in B and open(popFront(Q)) as b."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C",
+          "On normal finalization remove b from B. While Q is nonempty and |B| < ∞, reserve a Branch and open the next queued input. Check finish."
+        ],
+        [
+          "Enumeration complete",
+          "listed ← true. Check finish."
+        ],
+        [
+          "finish when listed and B, Q both empty",
+          "end."
+        ],
+        [
+          "Any E(e) or U",
+          "Close active inputs and discard outstanding work on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A synchronous source can finish before another subscription starts. No scheduler is introduced.",
+      "trace": "A and B open together. B emits b, A emits a, B.C, A.C → b, a, C."
+    },
+    {
+      "id": "P:merge",
+      "entrypoint": "rxjs/operators",
+      "export": "merge",
+      "sources": [
+        "src/internal/operators/merge.ts"
+      ],
+      "params": "…other inputs, [concurrent k = ∞], [legacy scheduler S]",
+      "intent": "Forward values in delivery order from the inputs that are currently connected.",
+      "state": "List L ← [source, …other inputs]. Feed L into mergeAll(k). Cursor i ← 0, active set B ← {}, FIFO Q ← [], listed ← false.",
+      "rules": [
+        [
+          "Start",
+          "Without S enumerate L immediately in order. With S, schedule each list entry and the final list completion as successive actions."
+        ],
+        [
+          "Enumerate L[i]",
+          "Append L[i] to Q, increment i. While Q is nonempty and |B| < k, reserve b in B and open(popFront(Q)) as b."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C",
+          "On normal finalization remove b from B. While Q is nonempty and |B| < k, reserve a Branch and open the next queued input. Check finish."
+        ],
+        [
+          "Enumeration complete",
+          "listed ← true. Check finish."
+        ],
+        [
+          "finish when listed and B, Q both empty",
+          "end."
+        ],
+        [
+          "Any E(e) or U",
+          "Close active inputs and discard outstanding work on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A synchronous source can finish before another subscription starts. S controls enumeration of inputs. Each input keeps its own timing.",
+      "trace": "A and B open together. B emits b, A emits a, B.C, A.C → b, a, C."
+    },
+    {
+      "id": "C:race",
+      "entrypoint": "rxjs",
+      "export": "race",
+      "sources": [
+        "src/internal/observable/race.ts"
+      ],
+      "params": "array or ...inputs",
+      "intent": "Let the first observed notification decide the outcome.",
+      "state": "Winner w ← ∅. Active participants B ← empty.",
+      "rules": [
+        [
+          "Start",
+          "Open participants in order while live and w absent. Zero participants leave the result open."
+        ],
+        [
+          "First j.N(x)",
+          "Close every other active participant, set w ← j and emit(x)."
+        ],
+        [
+          "Winner N(x)",
+          "emit(x)."
+        ],
+        [
+          "Any active C or E(e) before selection, or winner terminal",
+          "end or fail(e) respectively."
+        ]
+      ],
+      "edge": "A synchronous notification can prevent later inputs from being opened. With one input, innerFrom is returned directly.",
+      "trace": "race(EMPTY,of(1)) → C. race([]) stays silent until U."
+    },
+    {
+      "id": "P:raceWith",
+      "entrypoint": "rxjs/operators",
+      "export": "raceWith",
+      "sources": [
+        "src/internal/operators/raceWith.ts",
+        "src/internal/observable/race.ts"
+      ],
+      "params": "…other inputs",
+      "intent": "Let the first notification decide which input controls the output.",
+      "state": "Candidates L ← [source, …other inputs]. Winner w ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Open L in order while w = ∅ and the destination is open. With no other candidates mirror source."
+        ],
+        [
+          "Input j.N(x), w = ∅",
+          "Select j, close all other opened candidates, set w ← j and emit(x)."
+        ],
+        [
+          "Input j.N(x), w = j",
+          "emit(x)."
+        ],
+        [
+          "Input j.C or j.E(e), w = ∅ or w = j",
+          "Immediately end or fail(e), respectively. Close remaining candidates."
+        ],
+        [
+          "U",
+          "Close every active candidate silently."
+        ]
+      ],
+      "edge": "A sole array is one input. An early empty completion can win. A synchronous first notification can prevent later candidates from opening.",
+      "trace": "A and B open. B emits b first → close A, emit b. B.C → end."
+    },
+    {
+      "id": "P:race",
+      "entrypoint": "rxjs/operators",
+      "export": "race",
+      "sources": [
+        "src/internal/operators/race.ts"
+      ],
+      "params": "other inputs as a list or single array",
+      "intent": "Let the first notification decide which input controls the output.",
+      "state": "Candidates L ← [source, …other inputs]. Winner w ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Open L in order while w = ∅ and the destination is open. With no other candidates mirror source."
+        ],
+        [
+          "Input j.N(x), w = ∅",
+          "Select j, close all other opened candidates, set w ← j and emit(x)."
+        ],
+        [
+          "Input j.N(x), w = j",
+          "emit(x)."
+        ],
+        [
+          "Input j.C or j.E(e), w = ∅ or w = j",
+          "Immediately end or fail(e), respectively. Close remaining candidates."
+        ],
+        [
+          "U",
+          "Close every active candidate silently."
+        ]
+      ],
+      "edge": "A sole array is expanded into candidates before delegation to raceWith. An early empty completion can win. A synchronous first notification can prevent later candidates from opening.",
+      "trace": "A completes synchronously without a value → C before B opens."
+    }
+  ]
+}

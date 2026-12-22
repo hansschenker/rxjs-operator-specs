@@ -1,0 +1,47 @@
+{
+  "id": "F31",
+  "title": "Sharing and reset policies",
+  "law": "For one live generation of share, at most one upstream connection serves all clients. A reset determines which generation the next client sees.",
+  "lifetime": "State belongs to the composed output. Optional reset notifiers contribute timing.",
+  "entries": [
+    {
+      "id": "P:share",
+      "entrypoint": "rxjs/operators",
+      "export": "share",
+      "sources": [
+        "src/internal/operators/share.ts"
+      ],
+      "params": "{connector?, resetOnError = true, resetOnComplete = true, resetOnRefCountZero = true}?",
+      "intent": "Share one connection among current listeners and decide when to forget it.",
+      "state": "Per composed output, subject s and connection c ← ∅, n ← 0 clients, status ← live, reset subscription h ← ∅. Default connector makes a Subject.",
+      "rules": [
+        [
+          "Client joins",
+          "Increment n. If live, cancel h. Create s if needed, install client teardown and attach to s. If c absent and n > 0, reserve c and open source once."
+        ],
+        [
+          "Source N(x)",
+          "Send x to s, which distributes according to its own policy."
+        ],
+        [
+          "Client leaves",
+          "Decrement n. When n = 0 and live, apply resetOnRefCountZero with disconnect."
+        ],
+        [
+          "Source C or E(e)",
+          "Capture old s, mark status complete or failed, cancel h, apply matching reset policy, then send terminal to old s."
+        ],
+        [
+          "Apply reset policy",
+          "true resets now, false keeps the state, a factory opens h with e on error or no arguments otherwise. First h.N resets. Empty h.C leaves state intact."
+        ],
+        [
+          "Reset",
+          "Cancel h, clear c and s and restore live. For zero clients also close the captured connection."
+        ]
+      ],
+      "edge": "A new listener cancels a pending zero-client reset while live. A terminal reset continues independently of later listeners. A failing reset notifier can reach the host unhandled-error path. Use well-behaved connectors and reset controls.",
+      "trace": "A joins, B joins, N(1), A leaves, N(2), B leaves → A receives 1, B receives 1,2. Default closes upstream when B leaves."
+    }
+  ]
+}

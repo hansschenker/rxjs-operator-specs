@@ -1,0 +1,152 @@
+{
+  "id": "F07",
+  "title": "Sequence boundaries and retained tails",
+  "law": "A tail of n values is uncertain until another value displaces one or completion fixes the suffix. A successful prefix is observable before source activation.",
+  "lifetime": "Private memory. Where supplied, a legacy scheduler can order setup or suffix work.",
+  "entries": [
+    {
+      "id": "P:takeLast",
+      "entrypoint": "rxjs/operators",
+      "export": "takeLast",
+      "sources": [
+        "src/internal/operators/takeLast.ts"
+      ],
+      "params": "count",
+      "intent": "Retain and emit the last values in arrival order on completion.",
+      "state": "n ← count. FIFO Q ← [].",
+      "rules": [
+        [
+          "Start, n ≤ 0",
+          "end without opening source."
+        ],
+        [
+          "Start, n > 0",
+          "open(source)"
+        ],
+        [
+          "N(x)",
+          "Append x to Q. If |Q| > n, remove the oldest element."
+        ],
+        [
+          "C",
+          "For each y in Q, oldest first, emit(y) while open. Then end."
+        ]
+      ],
+      "edge": "Cancellation or error discards the retained suffix. A positive integer n bounds retained values by n even if the source never completes.",
+      "trace": "n = 2. N(a) N(b) N(c) C → N(b) N(c) C"
+    },
+    {
+      "id": "P:skipLast",
+      "entrypoint": "rxjs/operators",
+      "export": "skipLast",
+      "sources": [
+        "src/internal/operators/skipLast.ts"
+      ],
+      "params": "skipCount",
+      "intent": "Delay values until enough successors exclude them from the final suffix.",
+      "state": "n ← skipCount. For positive integer n, FIFO Q ← [] with capacity n.",
+      "rules": [
+        [
+          "Start, n ≤ 0",
+          "Use the source unchanged."
+        ],
+        [
+          "Start, n > 0",
+          "Allocate a length-n ring and open(source)."
+        ],
+        [
+          "N(x), n > 0 and |Q| < n",
+          "Append x to Q."
+        ],
+        [
+          "N(x), n > 0 and |Q| = n",
+          "y ← remove oldest from Q, append x to Q, emit(y)."
+        ],
+        [
+          "C",
+          "Discard Q, end."
+        ]
+      ],
+      "edge": "Values are delayed by n subsequent arrivals. A positive fractional array length fails with RangeError on subscription.",
+      "trace": "n = 1. N(a) N(b) N(c) C → N(a) N(b) C"
+    },
+    {
+      "id": "P:startWith",
+      "entrypoint": "rxjs/operators",
+      "export": "startWith",
+      "sources": [
+        "src/internal/operators/startWith.ts"
+      ],
+      "params": "…values V, [legacy scheduler S]",
+      "intent": "Prepend a finite sequence of literal values before connecting to the source.",
+      "state": "Serial concatenation of the two inputs [V as an array source, source]. Prefix cursor i ← 0. Enumeration finished ← false. Source finished ← false.",
+      "rules": [
+        [
+          "Start",
+          "Enumerate the two inputs and then enumeration completion, synchronously by default or one scheduled action per step on S."
+        ],
+        [
+          "First input",
+          "While i < length(V) and still connected, emit(V[i]) and increment i synchronously. Finish the prefix."
+        ],
+        [
+          "Second input after prefix",
+          "open(source)."
+        ],
+        [
+          "N(x)",
+          "emit(x)."
+        ],
+        [
+          "C or enumeration completion",
+          "Mark the corresponding finished flag. When both are true, end."
+        ],
+        [
+          "U",
+          "Cancel pending steps and any source subscription."
+        ]
+      ],
+      "edge": "An unsubscribe during the prefix can prevent all source activation. The legacy scheduler governs enumeration of the two inputs. Prefix values arrive together in the first action.",
+      "trace": "Prefix a, b and source c, C → a, b, c, C. With take(1) → a, C and no source opening."
+    },
+    {
+      "id": "P:endWith",
+      "entrypoint": "rxjs/operators",
+      "export": "endWith",
+      "sources": [
+        "src/internal/operators/endWith.ts"
+      ],
+      "params": "…values V, [legacy scheduler S]",
+      "intent": "Append a finite sequence of literal values only after normal source completion.",
+      "state": "Phase ← source. Suffix cursor i ← 0.",
+      "rules": [
+        [
+          "N(x) in source phase",
+          "emit(x)."
+        ],
+        [
+          "C in source phase",
+          "On normal source finalization switch to suffix. Perform a suffix step immediately or schedule the first step on S."
+        ],
+        [
+          "Suffix step with i < length(V)",
+          "emit(V[i]) and increment i. If still connected, repeat immediately or schedule the next step on S."
+        ],
+        [
+          "Suffix step with i = length(V)",
+          "end."
+        ],
+        [
+          "Source E(e)",
+          "fail(e) without starting the suffix."
+        ],
+        [
+          "U",
+          "Close source or cancel pending suffix work silently."
+        ]
+      ],
+      "edge": "Equivalent to static concat(source, of(…V, S)) when S is provided. S governs only suffix values and suffix completion. A never-ending source never reaches them.",
+      "trace": "Source a, C and suffix b, c → a, b, c, C. Source a, E(e) → a, E(e)."
+    }
+  ]
+}

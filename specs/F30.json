@@ -1,0 +1,143 @@
+{
+  "id": "F30",
+  "title": "Connection ownership and multicast primitives",
+  "law": "Membership and the upstream connection are different resources. Attaching a client need not start an execution, and detaching it need not stop one.",
+  "lifetime": "Manual, selector-scoped or counted ownership. Connected work uses source time.",
+  "entries": [
+    {
+      "id": "P:connect",
+      "entrypoint": "rxjs/operators",
+      "export": "connect",
+      "sources": [
+        "src/internal/operators/connect.ts"
+      ],
+      "params": "selector, {connector = Subject factory}?",
+      "intent": "Attach the selected consumers before starting one source execution for this result subscription.",
+      "state": "Each subscription has a local connector s, selected output y and source handle c, initially absent.",
+      "rules": [
+        [
+          "Start",
+          "s ← connector(). Open selector(readOnly(s)) as y first. Then open source into s as c and add c to the result subscription."
+        ],
+        [
+          "Source N(x), E(e), C",
+          "Send the same notification to s. Only y determines downstream delivery."
+        ],
+        [
+          "y.N(x), y.E(e), y.C",
+          "Respectively emit(x), fail(e), end."
+        ],
+        [
+          "U or y terminates",
+          "Close selected work and c. If c is added after closure, close it immediately."
+        ]
+      ],
+      "edge": "With a synchronous EMPTY selector the separate source subscription is still attempted. The default creates a fresh subject per result subscription.",
+      "trace": "selector merges shared and shared × 10. A single run of of(2) → N(2) N(20) C."
+    },
+    {
+      "id": "C:connectable",
+      "entrypoint": "rxjs",
+      "export": "connectable",
+      "sources": [
+        "src/internal/observable/connectable.ts",
+        "src/internal/observable/defer.ts"
+      ],
+      "params": "source, {connector, resetOnDisconnect = true}?",
+      "intent": "Let clients attach to a subject before an explicit connection starts the source.",
+      "state": "s ← connector() at construction, default Subject. Shared handle c ← ∅.",
+      "rules": [
+        [
+          "Client joins or leaves",
+          "Attach to s or detach this listener. Membership does not automatically control c."
+        ],
+        [
+          "connect()",
+          "If c is live return c. Otherwise subscribe to deferred source into current s, save the handle and register reset on teardown if enabled."
+        ],
+        [
+          "Source N(x), C, E(e)",
+          "Relay the notification through the connected s."
+        ],
+        [
+          "Disconnect or connection terminal",
+          "Close c. When resetOnDisconnect is true assign a fresh connector result to s. Manual disconnect sends no completion."
+        ]
+      ],
+      "edge": "Existing subscribers stay with their original subject. Manual disconnect followed by reset can leave them waiting there. Legacy refCount expects different bookkeeping.",
+      "trace": "A joins, connect, N(a), disconnect, B joins, reconnect, N(b) → A sees a and B sees b under default reset."
+    },
+    {
+      "id": "P:multicast",
+      "entrypoint": "rxjs/operators",
+      "export": "multicast",
+      "sources": [
+        "src/internal/operators/multicast.ts",
+        "src/internal/observable/ConnectableObservable.ts"
+      ],
+      "params": "subject or factory, selector?",
+      "intent": "Expose a manually connectable source, or share it inside a selector.",
+      "state": "f ← supplied factory or constant function returning the subject. In manual mode s ← ∅, connection c ← ∅, reference count n ← 0.",
+      "rules": [
+        [
+          "Selector present",
+          "Delegate to P:connect(selector,{connector:f})."
+        ],
+        [
+          "Manual subscribe",
+          "If s is absent or stopped, set s ← f(). Attach to s without starting source."
+        ],
+        [
+          "connect()",
+          "If c exists, return it. Otherwise allocate c, ensure s as above, then open source into s. A synchronously closed connection returns a closed handle."
+        ],
+        [
+          "Source N(x)",
+          "Send x to the connected subject."
+        ],
+        [
+          "Source C or E(e)",
+          "Save old s, clear c and s, reset n to 0 and tear down. Complete or error the old subject respectively."
+        ],
+        [
+          "Client U or manual disconnect",
+          "U removes only that client. Disconnect tears down c and clears the references without synthesizing C."
+        ]
+      ],
+      "edge": "A constant subject may already be stopped when reused. With a fresh factory, observers still attached to a disconnected old subject do not migrate.",
+      "trace": "Subscribe A and B, connect once, source N(a) C → A and B each receive N(a) C."
+    },
+    {
+      "id": "P:refCount",
+      "entrypoint": "rxjs/operators",
+      "export": "refCount",
+      "sources": [
+        "src/internal/operators/refCount.ts",
+        "src/internal/observable/ConnectableObservable.ts"
+      ],
+      "params": "none",
+      "intent": "Connect a legacy ConnectableObservable on demand and release its connection when its last client leaves.",
+      "state": "Shared counter n ← 0, current connection c ← ∅. Each client has a captured handle h ← ∅.",
+      "rules": [
+        [
+          "Client joins",
+          "Increment n and attach to the subject. If still open, h ← source.connect(), reusing c if present."
+        ],
+        [
+          "Subject N(x), C or E(e)",
+          "For this client, emit(x), end or fail(e), respectively."
+        ],
+        [
+          "Client finalizes",
+          "If n > 0 decrement n. On transition to 0 close current c only if it exists and h is absent or identical to c."
+        ],
+        [
+          "Source terminal",
+          "The legacy connectable resets its own counter and connection. Do not decrement below zero."
+        ]
+      ],
+      "edge": "The handle guard protects a newer connection from obsolete clients. This operator depends on legacy bookkeeping. A plain Observable or the newer connectable factory does not provide the same contract.",
+      "trace": "A joins, B joins, A leaves, B leaves → one upstream open at A and one close at B."
+    }
+  ]
+}

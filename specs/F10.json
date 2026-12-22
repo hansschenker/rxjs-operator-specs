@@ -1,0 +1,122 @@
+{
+  "id": "F10",
+  "title": "Deferred selection and callback adaptation",
+  "law": "A new subscription to defer reevaluates the factory. A second listener to one bound callback result shares the invocation.",
+  "lifetime": "Bind once per invocation and share its AsyncSubject. A scheduler can move both activation and delivery.",
+  "entries": [
+    {
+      "id": "C:defer",
+      "entrypoint": "rxjs",
+      "export": "defer",
+      "sources": [
+        "src/internal/observable/defer.ts"
+      ],
+      "params": "factory",
+      "intent": "Choose or build a source afresh for every subscription.",
+      "state": "Per subscription handle b ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Evaluate factory() once, convert its result through innerFrom, then open it as b."
+        ],
+        [
+          "b.N(x), b.C, b.E(e)",
+          "Respectively emit(x), end, fail(e)."
+        ],
+        [
+          "Factory or conversion throws e",
+          "fail(e)."
+        ]
+      ],
+      "edge": "Fresh evaluation does not guarantee independent work. The factory may return an existing shared description.",
+      "trace": "defer(() → of(++n)), n initially 0 → first sees 1,C and second sees 2,C."
+    },
+    {
+      "id": "C:iif",
+      "entrypoint": "rxjs",
+      "export": "iif",
+      "sources": [
+        "src/internal/observable/iif.ts"
+      ],
+      "params": "condition, whenTrue, whenFalse",
+      "intent": "Select one input at connection time.",
+      "state": "Choice ← ∅ for each subscription.",
+      "rules": [
+        [
+          "Start",
+          "Evaluate condition() once. Open whenTrue if truthy and whenFalse otherwise. This is C:defer with conditional selection."
+        ],
+        [
+          "Chosen input N(x), C, E(e)",
+          "Respectively emit(x), end, fail(e)."
+        ]
+      ],
+      "edge": "JavaScript evaluates both arguments before iif is called. Wrap construction in defer when even building a candidate has effects.",
+      "trace": "Condition changes from true to false between subscriptions → of(a) then of(b) gives a,C then b,C."
+    },
+    {
+      "id": "C:bindCallback",
+      "entrypoint": "rxjs",
+      "export": "bindCallback",
+      "sources": [
+        "src/internal/observable/bindCallback.ts",
+        "src/internal/observable/bindCallbackInternals.ts"
+      ],
+      "params": "fn, resultSelector?, scheduler?",
+      "intent": "Adapt one callback invocation and share its result among listeners to that invocation.",
+      "state": "Each call of the returned function captures its arguments and receiver. It creates an AsyncSubject, started ← false, returned ← false, pending ← ∅.",
+      "rules": [
+        [
+          "Client joins",
+          "Attach to the subject. If not started, set started ← true and invoke fn with the captured arguments followed by handler."
+        ],
+        [
+          "handler(...xs)",
+          "Store the array for multiple results, otherwise xs[0]. If returned, complete the subject now."
+        ],
+        [
+          "fn returns",
+          "Complete the subject if a result was supplied synchronously. Set returned ← true."
+        ],
+        [
+          "Subject completes",
+          "Emit the last stored result to each listener, optionally applying resultSelector via mapOneOrManyArgs, then end. Replay to late listeners."
+        ],
+        [
+          "Client U",
+          "Detach this listener. No cancellation is sent to fn."
+        ]
+      ],
+      "edge": "A scheduler applies subscribeOn and observeOn to the adaptation. With multiple synchronous callback calls the last one wins. Assume fn returns normally. A synchronous throw can fail the initiating client without terminating the shared subject.",
+      "trace": "fn calls handler(a) then handler(b) before returning → two subscribers to one result both receive b,C after one invocation."
+    },
+    {
+      "id": "C:bindNodeCallback",
+      "entrypoint": "rxjs",
+      "export": "bindNodeCallback",
+      "sources": [
+        "src/internal/observable/bindNodeCallback.ts",
+        "src/internal/observable/bindCallbackInternals.ts"
+      ],
+      "params": "fn, resultSelector?, scheduler?",
+      "intent": "Interpret the leading callback argument as a possible error.",
+      "state": "Same per-invocation state and optional scheduling as C:bindCallback.",
+      "rules": [
+        [
+          "Start or client joins",
+          "Use bindCallback activation, sharing and teardown rules."
+        ],
+        [
+          "handler(e,...xs) with e non-nullish",
+          "Error the AsyncSubject with e immediately. Deliver the error to current and future listeners."
+        ],
+        [
+          "handler(e,...xs) with e null or undefined",
+          "Process xs using the bindCallback success and completion rules."
+        ]
+      ],
+      "edge": "Even false and 0 are non-nullish. Successful callbacks with zero result arguments deliver undefined.",
+      "trace": "handler(null,1,2) → N([1,2]) C. handler(0) → E(0)."
+    }
+  ]
+}

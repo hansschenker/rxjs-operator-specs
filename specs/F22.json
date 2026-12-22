@@ -1,0 +1,348 @@
+{
+  "id": "F22",
+  "title": "Projected inner-stream admission",
+  "law": "The projection index counts admissions. A skipped competitor does not consume an index. A queued competitor receives one only when admitted.",
+  "lifetime": "Private active set and any waiting queue. No policy requires an additional clock.",
+  "entries": [
+    {
+      "id": "P:mergeMap",
+      "entrypoint": "rxjs/operators",
+      "export": "mergeMap",
+      "sources": [
+        "src/internal/operators/mergeMap.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "project, [resultSelector r], concurrent k = ∞",
+      "intent": "Allow overlap up to k active Branches. Queue excess source values in arrival order.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < k, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(project(x,h)) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < k, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "The index and projection are assigned at admission. With k ≤ 0 or NaN a nonempty source leaves a queue that cannot drain. A numeric second argument sets k.",
+      "trace": "A then B, k = 2. B emits b before A emits a → b, a. C waits for both Branches."
+    },
+    {
+      "id": "P:concatMap",
+      "entrypoint": "rxjs/operators",
+      "export": "concatMap",
+      "sources": [
+        "src/internal/operators/concatMap.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "project, [resultSelector r]",
+      "intent": "Queue competing work. Assign the next Branch only after the current one completes.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < 1, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(project(x,h)) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < 1, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "This specializes mergeMap to k = 1. A nonterminating Branch blocks later projections. The queue can grow without bound.",
+      "trace": "A, B, C while A runs → A emits a, A.C opens B, B emits b, B.C → end."
+    },
+    {
+      "id": "P:switchMap",
+      "entrypoint": "rxjs/operators",
+      "export": "switchMap",
+      "sources": [
+        "src/internal/operators/switchMap.ts"
+      ],
+      "params": "project, [resultSelector r]",
+      "intent": "Keep only the latest Branch. Cancel its predecessor before evaluating the new projection.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If b exists, close(b) first. Set h ← i and increment i. Evaluate project(x,h), install a fresh b, then open the result as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Already delivered values remain in the trace. Closing a subscription stops its delivery, while underlying external work may continue.",
+      "trace": "A emits a, then input B replaces A. Later A emits x and B emits b → a, b. Source C waits for B.C."
+    },
+    {
+      "id": "P:exhaustMap",
+      "entrypoint": "rxjs/operators",
+      "export": "exhaustMap",
+      "sources": [
+        "src/internal/operators/exhaustMap.ts"
+      ],
+      "params": "project, [resultSelector r]",
+      "intent": "Ignore competing source values while the current Branch runs.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x) when b exists",
+          "Ignore x. Leave i and the running Branch unchanged."
+        ],
+        [
+          "N(x) when b = ∅",
+          "Reserve b, set h ← i, increment i, then open(project(x,h)) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Ignored inputs are neither projected nor counted in the projection index. A synchronous Branch may complete before the next source value.",
+      "trace": "A, B while A runs. A.C then D → project(A,0), project(D,1)."
+    },
+    {
+      "id": "P:flatMap",
+      "entrypoint": "rxjs/operators",
+      "export": "flatMap",
+      "sources": [
+        "src/internal/operators/flatMap.ts",
+        "src/internal/operators/mergeMap.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "project, [resultSelector r], concurrent k = ∞",
+      "intent": "Use the same overlapping policy as mergeMap.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < k, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(project(x,h)) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < k, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Exact function alias of mergeMap. A numeric second argument sets k. Queued values have no Branch subscription yet.",
+      "trace": "A then B with k = 1 → open A, queue B. A.C opens B."
+    },
+    {
+      "id": "P:mergeMapTo",
+      "entrypoint": "rxjs/operators",
+      "export": "mergeMapTo",
+      "sources": [
+        "src/internal/operators/mergeMapTo.ts"
+      ],
+      "params": "input P, [resultSelector r], concurrent k = ∞",
+      "intent": "Open the same input P once per admitted source value, allowing overlap.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < k, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(P) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < k, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Equivalent to mergeMap(() ⇒ P, r, k). A numeric second argument sets k. Two subscriptions to a live P can deliver the same notification twice.",
+      "trace": "Source A, B. Both subscriptions to P are active when P emits p → p, p."
+    },
+    {
+      "id": "P:concatMapTo",
+      "entrypoint": "rxjs/operators",
+      "export": "concatMapTo",
+      "sources": [
+        "src/internal/operators/concatMapTo.ts"
+      ],
+      "params": "input P, [resultSelector r]",
+      "intent": "Connect to the same input again each time the previous turn finishes and work is waiting.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < 1, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(P) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < 1, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Equivalent to concatMap(() ⇒ P, r). A completed live P can end immediately on a later turn.",
+      "trace": "Source A, B, C with P producing 1, 2, C on each opening → 1, 2, 1, 2, C."
+    },
+    {
+      "id": "P:switchMapTo",
+      "entrypoint": "rxjs/operators",
+      "export": "switchMapTo",
+      "sources": [
+        "src/internal/operators/switchMapTo.ts"
+      ],
+      "params": "input P, [resultSelector r]",
+      "intent": "Restart a subscription to P on every source value.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If b exists, close(b) first. Set h ← i and increment i. Evaluate P, install a fresh b, then open the result as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← r(x,y,h,j) when the legacy selector r is supplied, otherwise y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Equivalent to switchMap(() ⇒ P, r). A private timer restarts. A live P without replay supplies only future values.",
+      "trace": "A at 0, B at 2. P emits once 3 ticks after opening → one value at 5."
+    }
+  ]
+}

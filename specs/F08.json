@@ -1,0 +1,200 @@
+{
+  "id": "F08",
+  "title": "Finite and terminal source creation",
+  "law": "The number of next notifications is fixed by the construction arguments for a successful uninterrupted finite run. NEVER remains live until its client leaves.",
+  "lifetime": "Each subscription starts at its own initial position. See individual scheduler overloads.",
+  "entries": [
+    {
+      "id": "C:of",
+      "entrypoint": "rxjs",
+      "export": "of",
+      "sources": [
+        "src/internal/observable/of.ts"
+      ],
+      "params": "...values, scheduler?",
+      "intent": "Emit each argument as one package in order.",
+      "state": "A ← arguments after popping a trailing scheduler, i ← 0.",
+      "rules": [
+        [
+          "Start",
+          "Delegate to from(A,scheduler). Run synchronously when no scheduler is supplied."
+        ],
+        [
+          "Step with i < |A|",
+          "emit(A[i]), advance i, continue while open."
+        ],
+        [
+          "Step with i = |A|",
+          "end."
+        ]
+      ],
+      "edge": "An array argument stays one value. A trailing scheduler-like argument is interpreted as a scheduler in 7.8.2.",
+      "trace": "of([1,2],3) → N([1,2]) N(3) C."
+    },
+    {
+      "id": "C:range",
+      "entrypoint": "rxjs",
+      "export": "range",
+      "sources": [
+        "src/internal/observable/range.ts"
+      ],
+      "params": "count or start, count, scheduler?",
+      "intent": "Enumerate consecutive numbers.",
+      "state": "n ← start (0 for one argument), stop ← n + count.",
+      "rules": [
+        [
+          "Start",
+          "If count ≤ 0 then end immediately. Otherwise begin synchronous steps or schedule the first step."
+        ],
+        [
+          "Step when n < stop",
+          "emit(n), n ← n+1 and request another step if open."
+        ],
+        [
+          "Step when n ≥ stop",
+          "end."
+        ]
+      ],
+      "edge": "Scope assumes safe integer progression. The one-argument form specifies a count.",
+      "trace": "range(3) → N(0) N(1) N(2) C."
+    },
+    {
+      "id": "C:EMPTY",
+      "entrypoint": "rxjs",
+      "export": "EMPTY",
+      "sources": [
+        "src/internal/observable/empty.ts"
+      ],
+      "params": "constant",
+      "intent": "Finish immediately without sending data.",
+      "state": "No local memory.",
+      "rules": [
+        [
+          "Start",
+          "end synchronously."
+        ]
+      ],
+      "edge": "The description is a shared constant. Each connection receives its own completion.",
+      "trace": "Start → C."
+    },
+    {
+      "id": "C:NEVER",
+      "entrypoint": "rxjs",
+      "export": "NEVER",
+      "sources": [
+        "src/internal/observable/never.ts"
+      ],
+      "params": "constant",
+      "intent": "Remain subscribed without sending a notification.",
+      "state": "No local memory or scheduled work.",
+      "rules": [
+        [
+          "Start",
+          "Remain live with no actions."
+        ],
+        [
+          "U",
+          "Close silently."
+        ]
+      ],
+      "edge": "A pending subscription alone does not schedule recurring work.",
+      "trace": "Start, time passes, U → no notifications."
+    },
+    {
+      "id": "C:throwError",
+      "entrypoint": "rxjs",
+      "export": "throwError",
+      "sources": [
+        "src/internal/observable/throwError.ts"
+      ],
+      "params": "errorFactory or legacy value, scheduler?",
+      "intent": "Fail at activation or on a scheduled turn.",
+      "state": "f ← supplied function or a constant function for a non-function value. Task ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "If a scheduler is provided, schedule fire at delay 0. Otherwise fire now."
+        ],
+        [
+          "fire",
+          "Evaluate f once and fail with its result."
+        ],
+        [
+          "U before fire",
+          "Cancel the task without calling f."
+        ]
+      ],
+      "edge": "A value that is itself a function needs a wrapper to be delivered as the error. Assume a nonthrowing factory for scheduled fire.",
+      "trace": "Two subscriptions with f producing successive ids → E(1) and E(2)."
+    },
+    {
+      "id": "C:pairs",
+      "entrypoint": "rxjs",
+      "export": "pairs",
+      "sources": [
+        "src/internal/observable/pairs.ts"
+      ],
+      "params": "object, scheduler?",
+      "intent": "Visit own enumerable string-keyed entries.",
+      "state": "A ← Object.entries(object) when pairs is called. Each connection starts at index 0.",
+      "rules": [
+        [
+          "Construction",
+          "Capture A in JavaScript enumeration order."
+        ],
+        [
+          "Start",
+          "Delegate to C:from(A,scheduler). Emit one pair per step and end when A is exhausted."
+        ]
+      ],
+      "edge": "The snapshot is shallow. Mutating a primitive property after construction leaves the captured pair unchanged.",
+      "trace": "Build from {x:1}, set x to 2, subscribe → N([“x”,1]) C."
+    },
+    {
+      "id": "C:empty",
+      "entrypoint": "rxjs",
+      "export": "empty",
+      "sources": [
+        "src/internal/observable/empty.ts"
+      ],
+      "params": "scheduler?",
+      "intent": "Finish without a value, optionally on a scheduler.",
+      "state": "Task ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Without scheduler delegate to EMPTY. Otherwise schedule end at delay 0."
+        ],
+        [
+          "U before task",
+          "Cancel task silently."
+        ]
+      ],
+      "edge": "The unscheduled form returns EMPTY itself.",
+      "trace": "empty(S), U before S runs → no C."
+    },
+    {
+      "id": "C:never",
+      "entrypoint": "rxjs",
+      "export": "never",
+      "sources": [
+        "src/internal/observable/never.ts"
+      ],
+      "params": "none",
+      "intent": "Use the legacy factory for a forever silent source.",
+      "state": "No local memory.",
+      "rules": [
+        [
+          "Construction",
+          "Return NEVER."
+        ],
+        [
+          "Start",
+          "Remain live until U."
+        ]
+      ],
+      "edge": "Every call returns the same description. No clock is consulted.",
+      "trace": "never(), start then U → no notifications."
+    }
+  ]
+}

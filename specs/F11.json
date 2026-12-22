@@ -1,0 +1,62 @@
+{
+  "id": "F11",
+  "title": "External-event source adaptation",
+  "law": "Each successful registration must have a corresponding removal on teardown when the adapter supplies a removal operation.",
+  "lifetime": "A live external producer supplies event time. Each ordinary subscription owns its handler.",
+  "entries": [
+    {
+      "id": "C:fromEvent",
+      "entrypoint": "rxjs",
+      "export": "fromEvent",
+      "sources": [
+        "src/internal/observable/fromEvent.ts"
+      ],
+      "params": "target, eventName, options?, resultSelector?",
+      "intent": "Attach a listener per subscription to a live event producer.",
+      "state": "Choose DOM add/remove, Node add/removeListener or on/off at construction. A subscription owns a fresh handler h.",
+      "rules": [
+        [
+          "Start",
+          "Register h for eventName, passing options to a DOM target. For an array-like collection merge the per-target streams."
+        ],
+        [
+          "h(...xs)",
+          "v ← xs when length > 1, else xs[0]. Emit v or the projected result using mapOneOrManyArgs."
+        ],
+        [
+          "U or selector error",
+          "Remove the owned handler from its target. Fail on a selector error."
+        ]
+      ],
+      "edge": "No implicit completion follows a single event, even for DOM once. An empty target collection completes. An invalid single target throws during construction.",
+      "trace": "Two listeners join, event a, one leaves, event b → first sees a and second sees a,b."
+    },
+    {
+      "id": "C:fromEventPattern",
+      "entrypoint": "rxjs",
+      "export": "fromEventPattern",
+      "sources": [
+        "src/internal/observable/fromEventPattern.ts"
+      ],
+      "params": "add, remove?, resultSelector?",
+      "intent": "Adapt a custom registration and release protocol.",
+      "state": "Handler h and registration token r are private to each subscription.",
+      "rules": [
+        [
+          "Start",
+          "r ← add(h). Registration can invoke h synchronously."
+        ],
+        [
+          "h(...xs)",
+          "v ← xs[0] for exactly one argument, otherwise the entire array. Optionally apply mapOneOrManyArgs with resultSelector and emit the result."
+        ],
+        [
+          "Teardown",
+          "If provided, invoke remove(h,r) once after successful registration."
+        ]
+      ],
+      "edge": "An empty handler call emits [] whereas fromEvent emits undefined. Without remove, cancellation stops delivery but may leave a target registration behind.",
+      "trace": "add returns 42. h(a,b), U → N([a,b]) then remove(h,42)."
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "id": "F14",
+  "title": "Silence and lockout selection",
+  "law": "Debounce replaces a release condition. Throttle retains its active condition and may replace a trailing candidate.",
+  "lifetime": "One candidate per subscription. Time comes from the duration source or scheduler.",
+  "entries": [
+    {
+      "id": "P:debounce",
+      "entrypoint": "rxjs/operators",
+      "export": "debounce",
+      "sources": [
+        "src/internal/operators/debounce.ts"
+      ],
+      "params": "durationSelector d(x)",
+      "intent": "Replace the pending value and its release signal on every arrival.",
+      "state": "Pending value p ← ∅, current duration D ← ∅.",
+      "rules": [
+        [
+          "N(x)",
+          "close the previous D if present. Set p ← x, install a new D and open(d(x)) as D."
+        ],
+        [
+          "D.N(_)",
+          "close(D) and clear D. Move p to y, clear p, then emit(y) if present."
+        ],
+        [
+          "D.C without N",
+          "D becomes inactive. Retain p without emitting."
+        ],
+        [
+          "C",
+          "Close D. If p is present, clear it and emit the saved value. Then end."
+        ],
+        [
+          "E(e) from either input or U",
+          "Discard p and close D. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "An empty duration leaves a pending value that a later source completion can release. A superseded duration has no further effect.",
+      "trace": "d returns EMPTY. a@1, b@2, C@3 → b@3, C@3."
+    },
+    {
+      "id": "P:debounceTime",
+      "entrypoint": "rxjs/operators",
+      "export": "debounceTime",
+      "sources": [
+        "src/internal/operators/debounceTime.ts"
+      ],
+      "params": "dueTime Δ, scheduler S = asyncScheduler",
+      "intent": "Forward the latest value after a quiet interval or on successful completion.",
+      "state": "p ← ∅, arrival time a ← ∅, task D ← ∅. Read t from S.now().",
+      "rules": [
+        [
+          "N(x)",
+          "p ← x, a ← t. If D = ∅, schedule a check after Δ on S and retain its handle as D."
+        ],
+        [
+          "check when t < a + Δ",
+          "Reschedule D for a + Δ − t."
+        ],
+        [
+          "check when t ≥ a + Δ",
+          "Release the pending value."
+        ],
+        [
+          "release when D is present",
+          "Cancel D. Save p as y, clear D and p, then emit(y)."
+        ],
+        [
+          "C",
+          "Release immediately, then end."
+        ],
+        [
+          "E(e) or U",
+          "Cancel D and discard p. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "A later value moves the target time. The existing task can wake and schedule another check. With queueScheduler and Δ = 0, a synchronous check can run before D is assigned and leave the value pending until C.",
+      "trace": "Δ = 4. a@1, b@2, c@7, C@8 → b@6, c@8, C@8."
+    },
+    {
+      "id": "P:throttle",
+      "entrypoint": "rxjs/operators",
+      "export": "throttle",
+      "sources": [
+        "src/internal/operators/throttle.ts"
+      ],
+      "params": "durationSelector d(x), config {leading L = true, trailing R = false}",
+      "intent": "Control leading and trailing delivery with a duration selected from an input or released value.",
+      "state": "Pending value p ← ∅, duration D ← ∅, done ← false. A closed handle is inactive.",
+      "rules": [
+        [
+          "N(x)",
+          "p ← x. If D is active, stop here. Otherwise if L, run send. If L is false, start D for x while keeping p."
+        ],
+        [
+          "send when p present",
+          "Save p as y and clear p. emit(y). If done is false, start D for y."
+        ],
+        [
+          "start D for y",
+          "Set D to the handle returned by open(d(y))."
+        ],
+        [
+          "D.N(_)",
+          "close(D) and clear D. If R, run send. If done, end."
+        ],
+        [
+          "D.C without N",
+          "Clear D without sending. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. Wait only if R is true, p is present and D is active. Otherwise end."
+        ],
+        [
+          "E(e) or U",
+          "Discard p and close D. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "A trailing send starts a new duration while the source lives. L = R = false suppresses all values. A duration emitting synchronously before its handle is assigned and staying open can leave the gate active. An empty duration drops the trailing opportunity. The duration selector can still run after a downstream take(1) closes during a leading emission.",
+      "trace": "d returns a timer of 4, L and R true. a@1, b@2, c@6, C@7 → a@1, b@5, c@9, C@9."
+    },
+    {
+      "id": "P:throttleTime",
+      "entrypoint": "rxjs/operators",
+      "export": "throttleTime",
+      "sources": [
+        "src/internal/operators/throttleTime.ts"
+      ],
+      "params": "duration Δ, scheduler S = asyncScheduler, config {leading L = true, trailing R = false}",
+      "intent": "Choose leading, trailing or both edges of a timed lockout interval.",
+      "state": "Pending value p ← ∅, timer D ← ∅, done ← false. This specializes throttle with timer(Δ,S).",
+      "rules": [
+        [
+          "N(x)",
+          "p ← x. If D is active, stop here. Otherwise if L, run send. If L is false, start D for x while keeping p."
+        ],
+        [
+          "send when p present",
+          "Save p as y and clear p. emit(y). If the source is still active, start D for y."
+        ],
+        [
+          "start D for y",
+          "open(timer(Δ,S)) as D. The timer delay is max(0,Δ)."
+        ],
+        [
+          "D.N(_)",
+          "close(D) and clear D. If R, run send. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. Wait only if R is true, p is present and D is active. Otherwise end."
+        ],
+        [
+          "E(e) or U",
+          "Discard p and close D. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "A trailing send while the source lives starts another interval even when L is false. L = R = false suppresses every value. With the defaults C ends immediately.",
+      "trace": "Δ = 4. a@1, b@2, C@3 → a@1, C@3 by default. With L false and R true → b@5, C@5."
+    }
+  ]
+}

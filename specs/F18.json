@@ -1,0 +1,228 @@
+{
+  "id": "F18",
+  "title": "Streaming windows",
+  "law": "A published window is live. Publication and the last contained value are separate events. A late listener can miss earlier contents.",
+  "lifetime": "Outer state is private. Each window multicasts to its own listeners. Boundary sources provide time.",
+  "entries": [
+    {
+      "id": "P:windowCount",
+      "entrypoint": "rxjs/operators",
+      "export": "windowCount",
+      "sources": [
+        "src/internal/operators/windowCount.ts"
+      ],
+      "params": "windowSize n, startWindowEvery k = n when omitted or nonpositive",
+      "intent": "Publish a live window every k arrivals, completing each after n values.",
+      "state": "i ← 0, ordered active windows W ← []. Assume positive integral n and effective k. Each window multicasts with no replay.",
+      "rules": [
+        [
+          "start",
+          "Create and publish the initial window in W, then open(source)."
+        ],
+        [
+          "N(x)",
+          "Send x to every window in W. Set i ← i + 1. If i ≥ n and (i − n) mod k = 0, remove and complete the oldest window. If i mod k = 0, create and publish a new window in W."
+        ],
+        [
+          "C",
+          "Complete every active window in opening order, then end."
+        ],
+        [
+          "E(e)",
+          "Error all active windows in opening order with e, then fail(e)."
+        ],
+        [
+          "U",
+          "Close the source and release W without sending terminals to window listeners."
+        ]
+      ],
+      "edge": "k < n overlaps windows and k > n creates gaps. The next window opens immediately after a boundary value, so a final empty window is possible.",
+      "trace": "n = k = 2. a, b, C → live windows [a,b] and [], both complete before outer C."
+    },
+    {
+      "id": "P:window",
+      "entrypoint": "rxjs/operators",
+      "export": "window",
+      "sources": [
+        "src/internal/operators/window.ts"
+      ],
+      "params": "windowBoundaries G",
+      "intent": "Publish a live, non-replaying stream immediately and replace it at each boundary.",
+      "state": "Current window w backed by one Subject. Within this outer subscription each w multicasts only while active.",
+      "rules": [
+        [
+          "start",
+          "Create w and emit its observable view. open(source), then subscribe to G."
+        ],
+        [
+          "N(x)",
+          "Send x to w."
+        ],
+        [
+          "G.N(_)",
+          "Complete w, replace it with a new live window and emit the replacement."
+        ],
+        [
+          "G.C",
+          "Retire G. Continue using w."
+        ],
+        [
+          "C",
+          "Complete w, then end."
+        ],
+        [
+          "E(e) from either input",
+          "Error w with e, then fail(e)."
+        ],
+        [
+          "U",
+          "Close source and control. Unsubscribe the current Subject without sending C to its listeners."
+        ]
+      ],
+      "edge": "An empty source still publishes an initial window. In 7.8.2 teardown unsubscribes the final Subject even after a terminal. Late access to that last window can encounter ObjectUnsubscribedError. The first publication uses asObservable(). A boundary publishes the replacement Subject itself.",
+      "trace": "a, boundary, boundary completion, b, C → publish w₀, w₀ gets a then C, publish w₁, w₁ gets b then C, outer C."
+    },
+    {
+      "id": "P:windowTime",
+      "entrypoint": "rxjs/operators",
+      "export": "windowTime",
+      "sources": [
+        "src/internal/operators/windowTime.ts",
+        "src/internal/util/executeSchedule.ts"
+      ],
+      "params": "span Δ, [creation interval k], [max size n = ∞], [scheduler S = asyncScheduler]",
+      "intent": "Publish live windows with a deadline and an optional capacity bound.",
+      "state": "Ordered records W ← [] of (live non-replaying window, count, expiry). Periodic mode iff k is supplied, non-null and ≥ 0. Otherwise use contiguous mode.",
+      "rules": [
+        [
+          "start",
+          "In periodic mode schedule repeated starts k units apart on S. Start a window immediately, then open(source)."
+        ],
+        [
+          "start window",
+          "Append a fresh window w with count 0 to W, emit its observable view, then schedule expiry after Δ on S."
+        ],
+        [
+          "N(x)",
+          "For every record in a snapshot of W send x to its window, increment its count and finish it immediately if count ≥ n."
+        ],
+        [
+          "expiry of active window",
+          "Finish that window."
+        ],
+        [
+          "finish window",
+          "Complete it, cancel its expiry and remove its record. In contiguous mode immediately start a replacement."
+        ],
+        [
+          "C or E(e)",
+          "Send the same terminal to every active window in opening order, then forward it downstream. No replacement."
+        ],
+        [
+          "U",
+          "Cancel scheduled work and close the source. Release W without completing the windows."
+        ]
+      ],
+      "edge": "Overlapping windows multicast independently. In periodic mode, reaching capacity before the next opening can leave a gap. A falsy maximum becomes ∞.",
+      "trace": "Contiguous mode, Δ = 4, n = 2. a@1, b@2, C@7 → windows open at 0, 2, 6 and complete at 2, 6, 7. Only the first carries values."
+    },
+    {
+      "id": "P:windowToggle",
+      "entrypoint": "rxjs/operators",
+      "export": "windowToggle",
+      "sources": [
+        "src/internal/operators/windowToggle.ts"
+      ],
+      "params": "openings G, closingSelector d(o)",
+      "intent": "Publish a distinct live window per opening, each with its own closing control.",
+      "state": "Ordered active records W ← [] of (non-replaying multicast window w, closing subscription D).",
+      "rules": [
+        [
+          "start",
+          "open(G), then open(source)."
+        ],
+        [
+          "G.N(o)",
+          "Register a new w in W. Resolve d(o) to an input, emit the observable view of w, then open that input as D."
+        ],
+        [
+          "G.C",
+          "Stop creating windows. Keep current windows active."
+        ],
+        [
+          "N(x)",
+          "Send x to each window in a snapshot of W. With no active windows, drop x."
+        ],
+        [
+          "D.N(_) for w",
+          "Remove w, complete it and close its closing subscription."
+        ],
+        [
+          "D.C without N",
+          "Leave w active until the source terminates."
+        ],
+        [
+          "C",
+          "Complete all active windows in opening order, then end."
+        ],
+        [
+          "source E(e), D.E(e) or selector failure",
+          "Error all active windows with e, then fail(e)."
+        ],
+        [
+          "G.E(e)",
+          "fail(e) on the outer stream only. Active window listeners receive no error notification."
+        ],
+        [
+          "U",
+          "Close source and controls. Unsubscribe active Subjects without sending terminals."
+        ]
+      ],
+      "edge": "The separate error rule for openings is specific to this implementation. A closer completing without an emission leaves its window open even when openings have completed. The closer handle is added after subscribe returns. A synchronous next then error can close the window and still fail the outer result.",
+      "trace": "z, open 0, open 1, a, close 0, b, C → window 0 gets a and C, window 1 gets a, b and C, then outer C. z is lost."
+    },
+    {
+      "id": "P:windowWhen",
+      "entrypoint": "rxjs/operators",
+      "export": "windowWhen",
+      "sources": [
+        "src/internal/operators/windowWhen.ts"
+      ],
+      "params": "closingSelector d()",
+      "intent": "Publish contiguous live windows. A signal or completion from the current closer starts the next window.",
+      "state": "Current non-replaying multicast window w ← ∅, current closer D ← ∅.",
+      "rules": [
+        [
+          "start",
+          "Rotate once, then open(source)."
+        ],
+        [
+          "rotate",
+          "Close the old D and complete w if present. Create a fresh w, emit its observable view, evaluate d(), then install and open its input as D."
+        ],
+        [
+          "N(x)",
+          "Send x to w."
+        ],
+        [
+          "D.N(_) or D.C",
+          "Rotate. Closing the old D prevents a second rotation from the same control."
+        ],
+        [
+          "C",
+          "Complete w, then end."
+        ],
+        [
+          "E(e) from either input or selector failure",
+          "Error w with e, then fail(e)."
+        ],
+        [
+          "U",
+          "Close the source and D. Release w without sending a terminal to its listeners."
+        ]
+      ],
+      "edge": "An always-empty synchronous closer causes recursive rotation. A finite chain of such closers creates empty windows before source activation. bufferWhen has a different rule for closer completion.",
+      "trace": "First closer EMPTY, second NEVER. a, C → live windows [] and [a], both complete before outer C."
+    }
+  ]
+}

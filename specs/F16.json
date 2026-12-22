@@ -1,0 +1,166 @@
+{
+  "id": "F16",
+  "title": "Delivery delays and deadlines",
+  "law": "A delay associates a release with a value. A timeout associates a deadline with a missing arrival. Their cancellation obligations differ.",
+  "lifetime": "Each subscription owns pending work. Control inputs or the chosen scheduler determine progress.",
+  "entries": [
+    {
+      "id": "P:delay",
+      "entrypoint": "rxjs/operators",
+      "export": "delay",
+      "sources": [
+        "src/internal/operators/delay.ts",
+        "src/internal/operators/delayWhen.ts"
+      ],
+      "params": "due d as a number or Date, scheduler S = asyncScheduler",
+      "intent": "Give each value a timer. Let an error overtake delayed values.",
+      "state": "Finite set B of pending (value, timer) pairs, initially empty. done ← false. Equivalent to delayWhen with timer(d,S).",
+      "rules": [
+        [
+          "N(x)",
+          "Let δ be d for a number or +d − S.now() for a Date. Reserve a fresh pair (x,D) in B and start D with delay max(0,δ)."
+        ],
+        [
+          "D.N(_) for (x,D) in B",
+          "emit(x). Retire D and remove its pair. If done and B is empty, end."
+        ],
+        [
+          "C",
+          "done ← true. If B is empty, end. Otherwise wait for its last release."
+        ],
+        [
+          "E(e) or U",
+          "Cancel all timers and clear B immediately. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "A Date gives arrivals before it a common deadline. An empty source completes immediately. A zero delay can still schedule work.",
+      "trace": "d = 4. a@1, b@2, C@3 → a@5, b@6, C@6. Replacing b with E(e)@2 gives only E(e)@2."
+    },
+    {
+      "id": "P:delayWhen",
+      "entrypoint": "rxjs/operators",
+      "export": "delayWhen",
+      "sources": [
+        "src/internal/operators/delayWhen.ts"
+      ],
+      "params": "delayDurationSelector d(x,i), [subscriptionDelay G]",
+      "intent": "Allow overlapping releases, one per value. An optional gate controls source activation.",
+      "state": "Phase ← waiting if G supplied, otherwise active. i ← 0, pending Branches B ← ∅, done ← false.",
+      "rules": [
+        [
+          "start",
+          "If waiting, open(G) only. Otherwise open(source)."
+        ],
+        [
+          "first G.N(_) or G.C while waiting",
+          "Finish the gate, set phase ← active, then open(source) once."
+        ],
+        [
+          "N(x)",
+          "Save h ← i, increment i. Reserve (x,D) in B and open(d(x,h)) as D."
+        ],
+        [
+          "first D.N(_)",
+          "emit(x), then retire D and its pair. Check finish."
+        ],
+        [
+          "D.C without N",
+          "Retire its pair without emitting. Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B empty",
+          "end."
+        ],
+        [
+          "E(e) from source, gate or any duration",
+          "Cancel the other work, discard B and fail(e)."
+        ]
+      ],
+      "edge": "A duration that never signals or completes can hold the result open indefinitely after C. G is the deprecated second parameter. Its empty completion admits the source.",
+      "trace": "a@1, b@2, c@4, C@5. Durations are 6, 1 and EMPTY → b@3, a@7, C@7."
+    },
+    {
+      "id": "P:timeout",
+      "entrypoint": "rxjs/operators",
+      "export": "timeout",
+      "sources": [
+        "src/internal/operators/timeout.ts"
+      ],
+      "params": "number each or Date first with [scheduler], or {first?, each?, with?: f, meta = null, scheduler S = asyncScheduler}",
+      "intent": "Enforce a deadline for the first arrival, each later gap, or both. On expiry fail or switch once.",
+      "state": "Phase ← source, seen ← 0, lastValue ← null, timer D ← ∅. A missing first and each together throw TypeError at construction.",
+      "rules": [
+        [
+          "start",
+          "open(source). On return if seen = 0, arm D on S after first if supplied, otherwise each. For a Date use +first − S.now()."
+        ],
+        [
+          "N(x) in source phase",
+          "Cancel D, increment seen, set lastValue ← x, emit(x). If each > 0, arm D after each."
+        ],
+        [
+          "C or E(e) in source phase",
+          "Cancel D, clear lastValue and forward the terminal immediately."
+        ],
+        [
+          "D fires in source phase",
+          "close(source), which clears lastValue. Form info = {meta, seen, lastValue}. If f is absent, fail(TimeoutError(info)). Otherwise phase ← fallback and open(f(info))."
+        ],
+        [
+          "fallback N(x), C or E(e)",
+          "Directly emit(x), end or fail(e), respectively. No new deadline."
+        ],
+        [
+          "U",
+          "Cancel the timer and close the active connection silently."
+        ]
+      ],
+      "edge": "In 7.8.2 the original subscription finalizer clears lastValue before f or TimeoutError receives info. It is null even after earlier values. A numeric argument sets each, a Date only sets first. An each of zero can arm the first deadline but is never rearmed. Adding a deferred timer to a closed destination cancels it. With queueScheduler and a zero deadline, fallback setup can still run inline after synchronous empty completion. Its values cannot be delivered.",
+      "trace": "first = 5, each = 3, f returns of(z). a@2, b@6 → a@2, z@5, C@5. f sees seen = 1 and lastValue = null."
+    },
+    {
+      "id": "P:timeoutWith",
+      "entrypoint": "rxjs/operators",
+      "export": "timeoutWith",
+      "sources": [
+        "src/internal/operators/timeoutWith.ts",
+        "src/internal/operators/timeout.ts"
+      ],
+      "params": "due d as number or Date, switchTo B, scheduler S = asyncScheduler",
+      "intent": "On expiry replace the source with the supplied fallback input.",
+      "state": "Phase ← source. seen ← 0, timer D ← ∅. Equivalent to timeout with a factory returning B.",
+      "rules": [
+        [
+          "start",
+          "open(source). On return if seen = 0, arm D after d for a number or +d − S.now() for a Date."
+        ],
+        [
+          "N(x) in source phase",
+          "Cancel D, increment seen, emit(x). Only when d is a positive number arm another D after d."
+        ],
+        [
+          "D fires",
+          "close(source), set phase ← fallback, open(B)."
+        ],
+        [
+          "fallback N(x)",
+          "emit(x). No timer is armed."
+        ],
+        [
+          "C or E(e) from active input",
+          "Cancel D and forward the terminal."
+        ],
+        [
+          "U",
+          "Cancel D and close the active input."
+        ]
+      ],
+      "edge": "A Date limits only the first value. Invalid due or falsy fallback arguments cause a construction-time TypeError. A never-ending fallback can hold the output open indefinitely. Adding a deferred timer to a closed destination cancels it. With queueScheduler and a zero deadline, fallback setup can still run inline after synchronous empty completion. Its values cannot be delivered.",
+      "trace": "d = 3, B = timer(5). a@1, b@6 → a@1, switch@4, 0@9, C@9."
+    }
+  ]
+}

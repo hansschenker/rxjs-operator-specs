@@ -1,0 +1,12 @@
+{
+  "name": "rxjs-operator-specs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Guarded behavioral specifications and executable trace comparisons for RxJS 7.8.2",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node scripts/verify.cjs",
+    "generate": "node scripts/verify.cjs --write"
+  },
+  "dependencies": { "rxjs": "7.8.2" }
+}

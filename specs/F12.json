@@ -1,0 +1,213 @@
+{
+  "id": "F12",
+  "title": "Clock sources, scheduling and temporal metadata",
+  "law": "Reading a clock, scheduling source activation and scheduling notifications are three distinguishable actions.",
+  "lifetime": "Each activation owns its clock baseline or scheduled actions. Frame requests use the host.",
+  "entries": [
+    {
+      "id": "C:timer",
+      "entrypoint": "rxjs",
+      "export": "timer",
+      "sources": [
+        "src/internal/observable/timer.ts"
+      ],
+      "params": "due = 0, period?, S = asyncScheduler",
+      "intent": "Produce one tick or a sequence of ticks starting at a chosen due time.",
+      "state": "n ← 0. One owned scheduled action.",
+      "rules": [
+        [
+          "Start",
+          "d ← due for a relative delay or +due − S.now() for a Date. Schedule tick after max(0,d)."
+        ],
+        [
+          "Tick while live",
+          "emit(n) then increment n. If period is absent or negative, end. Otherwise schedule another tick after period."
+        ],
+        [
+          "U",
+          "Cancel pending work."
+        ]
+      ],
+      "edge": "Dates require a compatible scheduler clock. Negative initial delays become zero. A zero period can issue many ticks at the same virtual time.",
+      "trace": "timer(3,2,S), U at 8 → 0@3, 1@5, 2@7."
+    },
+    {
+      "id": "C:interval",
+      "entrypoint": "rxjs",
+      "export": "interval",
+      "sources": [
+        "src/internal/observable/interval.ts"
+      ],
+      "params": "period = 0, S = asyncScheduler",
+      "intent": "Produce increasing tick numbers at regular scheduler intervals.",
+      "state": "d ← max(0,period), n ← 0.",
+      "rules": [
+        [
+          "Start",
+          "Delegate to C:timer(d,d,S)."
+        ],
+        [
+          "Tick",
+          "emit(n), increment n and rearm for delay d while live."
+        ],
+        [
+          "U",
+          "Cancel the recurring action."
+        ]
+      ],
+      "edge": "For positive d, the first tick waits a full period. There is no natural completion.",
+      "trace": "interval(3,S), U at 8 → 0@3, 1@6."
+    },
+    {
+      "id": "C:animationFrames",
+      "entrypoint": "rxjs",
+      "export": "animationFrames",
+      "sources": [
+        "src/internal/observable/dom/animationFrames.ts"
+      ],
+      "params": "timestampProvider?",
+      "intent": "Track animation frame timestamps and elapsed time per subscription.",
+      "state": "P ← supplied provider or performance clock. start ← P.now() on activation. Pending request id ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Request a frame."
+        ],
+        [
+          "Frame(stamp)",
+          "Clear id and read now ← P.now(). Emit {timestamp: supplied provider ? now : stamp, elapsed: now − start}. Request another frame while live."
+        ],
+        [
+          "U",
+          "Cancel the outstanding request when its id is truthy."
+        ]
+      ],
+      "edge": "The animation host supplies frame events. Providing a clock changes the timestamp field and elapsed readings, not the request cadence.",
+      "trace": "Provider reads 10 on start and 26 on first frame → N({timestamp:26, elapsed:16})."
+    },
+    {
+      "id": "P:observeOn",
+      "entrypoint": "rxjs/operators",
+      "export": "observeOn",
+      "sources": [
+        "src/internal/operators/observeOn.ts"
+      ],
+      "params": "scheduler S, delay Δ = 0",
+      "intent": "Schedule delivery of each notification, including both terminal kinds.",
+      "state": "Set A of owned scheduled actions ← ∅. The source is opened directly.",
+      "rules": [
+        [
+          "N(x), C or E(e)",
+          "Create a separate action carrying this exact notification. Schedule it after Δ on S. Retain each outstanding action in A."
+        ],
+        [
+          "source terminal queued",
+          "Release the source connection. Wait for delivery of the scheduled terminal."
+        ],
+        [
+          "action runs while downstream active",
+          "Execute emit(x), end or fail(e) for its payload. Retire the action. A delivered terminal cancels remaining actions."
+        ],
+        [
+          "U",
+          "Cancel pending actions and close any active source."
+        ]
+      ],
+      "edge": "The scheduler decides ties. A synchronous producer can fill the action queue before delivery begins. Source errors are delayed here.",
+      "trace": "Δ = 4. a@1, E(e)@2 → a@5, E(e)@6."
+    },
+    {
+      "id": "P:subscribeOn",
+      "entrypoint": "rxjs/operators",
+      "export": "subscribeOn",
+      "sources": [
+        "src/internal/operators/subscribeOn.ts"
+      ],
+      "params": "scheduler S, delay Δ = 0",
+      "intent": "Schedule the act of connecting to the source.",
+      "state": "Phase ← pending. One scheduled activation handle A.",
+      "rules": [
+        [
+          "start",
+          "Schedule A on S after Δ. Do not connect before A runs."
+        ],
+        [
+          "A runs while pending",
+          "Phase ← active. open(source) with the downstream subscriber."
+        ],
+        [
+          "N(x) while active",
+          "emit(x) immediately."
+        ],
+        [
+          "C or E(e) while active",
+          "Directly end or fail(e), respectively."
+        ],
+        [
+          "U",
+          "Cancel A if pending. Close the source subscription if active."
+        ]
+      ],
+      "edge": "A synchronous scheduler can activate inline. A live source can produce values before activation, and this subscription misses them.",
+      "trace": "Δ = 3. Live a@1, b@4, C@5 → b@4, C@5. U@2 prevents activation."
+    },
+    {
+      "id": "P:timestamp",
+      "entrypoint": "rxjs/operators",
+      "export": "timestamp",
+      "sources": [
+        "src/internal/operators/timestamp.ts"
+      ],
+      "params": "timestampProvider P = dateTimestampProvider",
+      "intent": "Attach the clock reading observed at each arrival.",
+      "state": "No retained value or previous reading. P provides now().",
+      "rules": [
+        [
+          "N(x)",
+          "Read t ← P.now() once, then emit({value: x, timestamp: t})."
+        ],
+        [
+          "C or E(e)",
+          "Directly end or fail(e), respectively. Do not sample P."
+        ],
+        [
+          "U",
+          "Close the source. No timer was created."
+        ]
+      ],
+      "edge": "The default provider reads wall time in milliseconds. The supplied provider determines units and monotonicity. Equal readings are allowed.",
+      "trace": "Clock readings 2 and 5 for a and b → (a,2), (b,5)."
+    },
+    {
+      "id": "P:timeInterval",
+      "entrypoint": "rxjs/operators",
+      "export": "timeInterval",
+      "sources": [
+        "src/internal/operators/timeInterval.ts"
+      ],
+      "params": "scheduler S = asyncScheduler",
+      "intent": "Measure elapsed time since activation or the previous value.",
+      "state": "Previous reading a, initialized from S.now() before connecting.",
+      "rules": [
+        [
+          "start",
+          "a ← S.now(), then open(source)."
+        ],
+        [
+          "N(x)",
+          "Read t ← S.now(). Let δ ← t − a, set a ← t, then emit(TimeInterval(x,δ)) with fields value and interval."
+        ],
+        [
+          "C or E(e)",
+          "Directly end or fail(e), respectively. No final interval."
+        ],
+        [
+          "U",
+          "Close the source and discard a."
+        ]
+      ],
+      "edge": "Reads the clock without scheduling a task. A clock that moves backward can produce a negative interval.",
+      "trace": "Start at 0. a@2, b@5, C@6 → (a,2)@2, (b,3)@5, C@6."
+    }
+  ]
+}

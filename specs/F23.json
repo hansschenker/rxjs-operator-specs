@@ -1,0 +1,130 @@
+{
+  "id": "F23",
+  "title": "Higher-order value joins",
+  "law": "The outer completion changes the machine from collecting descriptions to executing a join. With no outer completion there is no Branch subscription.",
+  "lifetime": "Private collection phase, followed by fresh subscriptions to collected inputs. Live histories may be missed.",
+  "entries": [
+    {
+      "id": "P:combineLatestAll",
+      "entrypoint": "rxjs/operators",
+      "export": "combineLatestAll",
+      "sources": [
+        "src/internal/operators/combineLatestAll.ts",
+        "src/internal/operators/joinAllInternals.ts",
+        "src/internal/observable/combineLatest.ts"
+      ],
+      "params": "[projection p]",
+      "intent": "Wait for the list of Branches to be complete, then combine the latest values of that fixed list.",
+      "state": "L ← [] in collection phase. In join phase each input j has latest V[j] ← ∅ and a separate seen[j] ← false. Active count a ← length(L).",
+      "rules": [
+        [
+          "N(P) in collection",
+          "Append ObservableInput P to L without opening it."
+        ],
+        [
+          "C in collection",
+          "If L is empty, end. Otherwise initialize join state and open L in list order."
+        ],
+        [
+          "E(e) or U in collection",
+          "Discard L. Only E(e) sends fail(e)."
+        ],
+        [
+          "Input j.N(x)",
+          "V[j] ← x, seen[j] ← true. If all seen, set tuple ← a fresh copy of V in list order and emit(p(…tuple)) if a projection p is supplied, otherwise emit(tuple)."
+        ],
+        [
+          "Input j.C",
+          "Keep its last value and seen flag. Decrement a. If a = 0, end."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "No Branch opens until the outer C. Preceding values from live Branches can be missed. A Branch ending empty blocks all snapshots while the others are still awaited.",
+      "trace": "Outer gives A, B, C. A then B emit 1 and 2. A emits 3 → [1,2], [3,2]."
+    },
+    {
+      "id": "P:zipAll",
+      "entrypoint": "rxjs/operators",
+      "export": "zipAll",
+      "sources": [
+        "src/internal/operators/zipAll.ts",
+        "src/internal/operators/joinAllInternals.ts",
+        "src/internal/observable/zip.ts"
+      ],
+      "params": "[projection p]",
+      "intent": "Collect the complete Branch list and then align Branch emissions by ordinal position.",
+      "state": "L ← [] in collection phase. In join phase each input j has FIFO Q[j] ← [] and done[j] ← false.",
+      "rules": [
+        [
+          "N(P) in collection",
+          "Append ObservableInput P to L without opening it."
+        ],
+        [
+          "C in collection",
+          "If L is empty, end. Otherwise initialize join state and open L in list order."
+        ],
+        [
+          "E(e) or U in collection",
+          "Discard L. Only E(e) sends fail(e)."
+        ],
+        [
+          "Input j.N(x)",
+          "Append x to Q[j]. If all queues are nonempty, remove one head from each in list order to form tuple and emit(p(…tuple)) if a projection p is supplied, otherwise emit(tuple). After delivery, end if any completed input now has an empty queue."
+        ],
+        [
+          "Input j.C",
+          "done[j] ← true. If Q[j] is empty, end immediately. Otherwise retain its remaining values."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "The list can grow without bound before the outer source completes. A Branch that completes with an empty queue ends the join, even if later Branches have never opened.",
+      "trace": "Outer gives A, B, C. A emits 1, 2, C then B emits 4, 5, 6, C. With addition → 5, 7, C."
+    },
+    {
+      "id": "P:combineAll",
+      "entrypoint": "rxjs/operators",
+      "export": "combineAll",
+      "sources": [
+        "src/internal/operators/combineAll.ts",
+        "src/internal/operators/combineLatestAll.ts"
+      ],
+      "params": "[projection p]",
+      "intent": "Collect the Branches first, then combine their latest values.",
+      "state": "L ← [] in collection phase. In join phase each input j has latest V[j] ← ∅ and a separate seen[j] ← false. Active count a ← length(L).",
+      "rules": [
+        [
+          "N(P) in collection",
+          "Append ObservableInput P to L without opening it."
+        ],
+        [
+          "C in collection",
+          "If L is empty, end. Otherwise initialize join state and open L in list order."
+        ],
+        [
+          "E(e) or U in collection",
+          "Discard L. Only E(e) sends fail(e)."
+        ],
+        [
+          "Input j.N(x)",
+          "V[j] ← x, seen[j] ← true. If all seen, set tuple ← a fresh copy of V in list order and emit(p(…tuple)) if a projection p is supplied, otherwise emit(tuple)."
+        ],
+        [
+          "Input j.C",
+          "Keep its last value and seen flag. Decrement a. If a = 0, end."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "Exact function alias of combineLatestAll. An outer source that never completes never opens its collected Branches.",
+      "trace": "Outer gives A, B, C. Synchronous A gives 1, 2, C then B gives 3, C. With addition → 5, C."
+    }
+  ]
+}

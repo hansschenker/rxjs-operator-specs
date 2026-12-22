@@ -1,0 +1,115 @@
+{
+  "id": "F02",
+  "title": "Mapping and per-value selection",
+  "law": "A successful per-value projection preserves positions. Filtering removes positions without reordering the survivors. A projection that returns a stream leaves it packaged as a value.",
+  "lifetime": "Private counters. No new clock or multicast.",
+  "entries": [
+    {
+      "id": "P:map",
+      "entrypoint": "rxjs/operators",
+      "export": "map",
+      "sources": [
+        "src/internal/operators/map.ts"
+      ],
+      "params": "project, thisArg?",
+      "intent": "Transform each value as it arrives.",
+      "state": "i ∈ ℕ initially 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1, y ← project.call(thisArg, x, j), emit(y)"
+        ]
+      ],
+      "edge": "Each successful call gives one output. A returned Observable remains a value until a separate operator opens it.",
+      "trace": "project(x,i) = x + i. N(4) N(4) C → N(4) N(5) C"
+    },
+    {
+      "id": "P:filter",
+      "entrypoint": "rxjs/operators",
+      "export": "filter",
+      "sources": [
+        "src/internal/operators/filter.ts"
+      ],
+      "params": "predicate, thisArg?",
+      "intent": "Pass only the arrivals that satisfy a condition.",
+      "state": "i ∈ ℕ initially 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If predicate.call(thisArg, x, j) is truthy, emit(x)."
+        ]
+      ],
+      "edge": "Rejected values consume indices. Boolean and type guard overloads use the same runtime rule.",
+      "trace": "Keep even indices. N(a) N(b) N(c) C → N(a) N(c) C"
+    },
+    {
+      "id": "P:ignoreElements",
+      "entrypoint": "rxjs/operators",
+      "export": "ignoreElements",
+      "sources": [
+        "src/internal/operators/ignoreElements.ts"
+      ],
+      "params": "none",
+      "intent": "Wait for the outcome and discard every value.",
+      "state": "No retained data.",
+      "rules": [
+        [
+          "N(x)",
+          "Discard x."
+        ],
+        [
+          "C",
+          "end"
+        ],
+        [
+          "E(e)",
+          "fail(e)"
+        ]
+      ],
+      "edge": "Upstream still runs. An infinite source can keep this silent output open until cancellation.",
+      "trace": "N(1) N(2) E(e) → E(e)"
+    },
+    {
+      "id": "P:mapTo",
+      "entrypoint": "rxjs/operators",
+      "export": "mapTo",
+      "sources": [
+        "src/internal/operators/mapTo.ts"
+      ],
+      "params": "value",
+      "intent": "Replace every arrival with the same value.",
+      "state": "Constant v ← value captured at construction.",
+      "rules": [
+        [
+          "N(x)",
+          "emit(v)"
+        ]
+      ],
+      "edge": "Equivalent to map(() ⇒ v). An object retains its identity across emissions and subscriptions.",
+      "trace": "v = 7. N(a) N(b) C → N(7) N(7) C"
+    },
+    {
+      "id": "P:pluck",
+      "entrypoint": "rxjs/operators",
+      "export": "pluck",
+      "sources": [
+        "src/internal/operators/pluck.ts"
+      ],
+      "params": "...keys",
+      "intent": "Read one nested property path per arrival.",
+      "state": "Keys k₁,…,kₘ in order. Temporary value y.",
+      "rules": [
+        [
+          "Construction, m = 0",
+          "Throw Error before subscription."
+        ],
+        [
+          "N(x), m > 0",
+          "y ← x. For j = 1…m, set y ← y?.[kⱼ] and break if y is undefined. Then emit(y)."
+        ]
+      ],
+      "edge": "A missing property or a nullish intermediate yields undefined. A null final property remains null. A throwing getter fails the output.",
+      "trace": "Keys a,b. N({a:{b:7}}) N({}) C → N(7) N(undefined) C"
+    }
+  ]
+}

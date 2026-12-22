@@ -1,0 +1,96 @@
+{
+  "id": "F01",
+  "title": "Taking and dropping prefixes",
+  "law": "For a nonnegative integer n and a completed finite input X, concatenating the value lists from take(n) and skip(n) over the same X reconstructs X. The predicate form splits at the first failure for inclusive = false and a pure predicate.",
+  "lifetime": "Private per subscriber. Only source order matters.",
+  "entries": [
+    {
+      "id": "P:takeWhile",
+      "entrypoint": "rxjs/operators",
+      "export": "takeWhile",
+      "sources": [
+        "src/internal/operators/takeWhile.ts"
+      ],
+      "params": "predicate, inclusive = false",
+      "intent": "Take a prefix, optionally including the first value that violates the condition.",
+      "state": "i ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1, b ← Boolean(predicate(x,j)). If b or inclusive, emit(x). If ¬b, end."
+        ]
+      ],
+      "edge": "With inclusive = true a failure on the first input still produces one value. The predicate receives each inspected input index once.",
+      "trace": "x < 3, inclusive = true. N(1) N(3) N(2) C → N(1) N(3) C"
+    },
+    {
+      "id": "P:skipWhile",
+      "entrypoint": "rxjs/operators",
+      "export": "skipWhile",
+      "sources": [
+        "src/internal/operators/skipWhile.ts"
+      ],
+      "params": "predicate",
+      "intent": "Discard one prefix while the predicate holds.",
+      "state": "Passing flag g ← false, i ← 0.",
+      "rules": [
+        [
+          "N(x), ¬g",
+          "j ← i, i ← i + 1, g ← ¬predicate(x,j). If g, emit(x)."
+        ],
+        [
+          "N(x), g",
+          "emit(x)"
+        ]
+      ],
+      "edge": "The first failing value passes. No later arrival invokes the predicate, even if it would match again.",
+      "trace": "x < 3. N(1) N(3) N(1) C → N(3) N(1) C"
+    },
+    {
+      "id": "P:take",
+      "entrypoint": "rxjs/operators",
+      "export": "take",
+      "sources": [
+        "src/internal/operators/take.ts"
+      ],
+      "params": "count",
+      "intent": "Forward at most a fixed number of arrivals and finish as soon as the bound is reached.",
+      "state": "seen ← 0, n ← count.",
+      "rules": [
+        [
+          "Start, n ≤ 0",
+          "end without opening source."
+        ],
+        [
+          "Start, n > 0",
+          "open(source)"
+        ],
+        [
+          "N(x)",
+          "seen ← seen + 1. If seen ≤ n, emit(x) and then end if n ≤ seen."
+        ]
+      ],
+      "edge": "For a positive integer n, the nth value triggers completion. With n = 1.5 only one value passes and the comparison cannot trigger early completion under ordinary serial delivery.",
+      "trace": "n = 2. N(a) N(b) E(e) → N(a) N(b) C"
+    },
+    {
+      "id": "P:skip",
+      "entrypoint": "rxjs/operators",
+      "export": "skip",
+      "sources": [
+        "src/internal/operators/skip.ts"
+      ],
+      "params": "count",
+      "intent": "Discard the first count arrivals.",
+      "state": "i ← 0, n ← count.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If n ≤ j, emit(x)."
+        ]
+      ],
+      "edge": "A nonpositive count forwards everything. The comparison against a zero-based integer index rounds positive fractional thresholds upward.",
+      "trace": "n = 2. N(a) N(b) N(c) C → N(c) C"
+    }
+  ]
+}

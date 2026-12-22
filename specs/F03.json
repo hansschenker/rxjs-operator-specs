@@ -1,0 +1,108 @@
+{
+  "id": "F03",
+  "title": "Distinctness and adjacent-value memory",
+  "law": "A flush invalidates a distinctness set. Adjacent comparison remembers the last accepted key. Pair formation remembers the last input regardless of equality.",
+  "lifetime": "Private memory. An optional flush stream adds its own event order.",
+  "entries": [
+    {
+      "id": "P:distinctUntilChanged",
+      "entrypoint": "rxjs/operators",
+      "export": "distinctUntilChanged",
+      "sources": [
+        "src/internal/operators/distinctUntilChanged.ts"
+      ],
+      "params": "comparator?, keySelector?",
+      "intent": "Emit when the new key differs from the last accepted key.",
+      "state": "p ← ∅. cmp ← comparator ?? strict equality. k ← keySelector or identity.",
+      "rules": [
+        [
+          "N(x)",
+          "y ← k(x). If p = ∅ or cmp(p,y) is falsy, set p ← y before emit(x). Otherwise retain p."
+        ]
+      ],
+      "edge": "The first key is selected without comparing. The default === admits consecutive NaNs. Rejected keys never replace p.",
+      "trace": "Reject if distance < 2. N(1) N(2) N(3) C → N(1) N(3) C"
+    },
+    {
+      "id": "P:distinctUntilKeyChanged",
+      "entrypoint": "rxjs/operators",
+      "export": "distinctUntilKeyChanged",
+      "sources": [
+        "src/internal/operators/distinctUntilKeyChanged.ts"
+      ],
+      "params": "key, compare?",
+      "intent": "Compare one property on the last accepted object and the new object.",
+      "state": "Previous object p ← ∅. cmp ← compare or strict equality.",
+      "rules": [
+        [
+          "N(x), p = ∅",
+          "p ← x, emit(x)"
+        ],
+        [
+          "N(x), p ≠ ∅",
+          "If cmp(p[key], x[key]) is falsy, set p ← x before emit(x). Otherwise retain p."
+        ]
+      ],
+      "edge": "The previous object is held by reference. Its property is read again at comparison time, so mutation after emission can change the decision.",
+      "trace": "For key k and objects a.k = b.k = 1, c.k = 2, N(a) N(b) N(c) C → N(a) N(c) C"
+    },
+    {
+      "id": "P:distinct",
+      "entrypoint": "rxjs/operators",
+      "export": "distinct",
+      "sources": [
+        "src/internal/operators/distinct.ts"
+      ],
+      "params": "keySelector?, flushes?",
+      "intent": "Emit the first occurrence of each key since the last reset.",
+      "state": "K ← empty JavaScript Set. k ← keySelector or identity.",
+      "rules": [
+        [
+          "Start",
+          "open(source), then if supplied open(flushes)."
+        ],
+        [
+          "N(x)",
+          "y ← k(x). If y ∉ K, insert y into K before emit(x)."
+        ],
+        [
+          "flushes.N(_)",
+          "Clear K."
+        ],
+        [
+          "flushes.C",
+          "Leave K unchanged and continue listening to source."
+        ],
+        [
+          "flushes.E(e)",
+          "fail(e)"
+        ]
+      ],
+      "edge": "Set uses SameValueZero. NaN matches NaN and objects compare by identity. Memory grows with the number of distinct keys. A synchronous source can finish before flushes starts.",
+      "trace": "N(a) N(b) N(a) flushes.N(0) N(a) C → N(a) N(b) N(a) C"
+    },
+    {
+      "id": "P:pairwise",
+      "entrypoint": "rxjs/operators",
+      "export": "pairwise",
+      "sources": [
+        "src/internal/operators/pairwise.ts"
+      ],
+      "params": "none",
+      "intent": "Compare neighbors by emitting each adjacent pair.",
+      "state": "Previous value p ← ∅.",
+      "rules": [
+        [
+          "N(x), p = ∅",
+          "p ← x"
+        ],
+        [
+          "N(x), p ≠ ∅",
+          "y ← p, p ← x, emit([y,x])"
+        ]
+      ],
+      "edge": "A sequence of n values produces max(0,n−1) pairs. A previous undefined counts as a value.",
+      "trace": "N(a) N(b) N(c) C → N([a,b]) N([b,c]) C"
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+{
+  "id": "F24",
+  "title": "Generation, recursion and higher-order accumulation",
+  "law": "A state update in a higher-order scan happens on a delivered Branch value. Starting a Branch alone does not update the accumulator.",
+  "lifetime": "Private traversal or accumulator. The optional scheduler and the Branches provide execution order.",
+  "entries": [
+    {
+      "id": "C:generate",
+      "entrypoint": "rxjs",
+      "export": "generate",
+      "sources": [
+        "src/internal/observable/generate.ts"
+      ],
+      "params": "initialState, condition?, iterate, resultSelector = identity, scheduler? or options",
+      "intent": "Unfold local state into successive values.",
+      "state": "v ← initialState for each activation. Generator suspended before first test.",
+      "rules": [
+        [
+          "Start",
+          "Create the generator. Pull synchronously or use scheduleIterable with the supplied scheduler."
+        ],
+        [
+          "First pull",
+          "Test condition(v) if supplied. If false then end, otherwise emit(resultSelector(v))."
+        ],
+        [
+          "Subsequent pull",
+          "v ← iterate(v), then apply the same test and projection."
+        ],
+        [
+          "U",
+          "Stop pulling. Do not run another iteration for the cancelled consumer."
+        ]
+      ],
+      "edge": "The first result uses the seed before any iteration. An omitted condition imposes no bound. A synchronous unbounded generator needs a stopping consumer.",
+      "trace": "Seed 1, v < 5, v ↦ v×2 → N(1) N(2) N(4) C."
+    },
+    {
+      "id": "P:expand",
+      "entrypoint": "rxjs/operators",
+      "export": "expand",
+      "sources": [
+        "src/internal/operators/expand.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "project f, concurrent k = ∞, [legacy scheduler S]",
+      "intent": "Emit each admitted value and recursively offer its projected results to the same admission rule.",
+      "state": "Active count a ← 0, FIFO Q ← [], i ← 0, done ← false. Normalize k < 1 or NaN to ∞. Pending scheduled tasks are owned separately.",
+      "rules": [
+        [
+          "Source N(x) or Branch N(x)",
+          "If a < k, admit(x). Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "emit(x), then increment a, set h ← i, increment i and open(f(x,h)) as a Branch."
+        ],
+        [
+          "Branch C",
+          "On normal finalization decrement a. While Q is nonempty and a < k, pop its head x. Without S, admit(x) now. With S, schedule admit(x) on S. Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done, a = 0 and Q empty",
+          "end, canceling any remaining scheduled tasks."
+        ],
+        [
+          "Any E(e) or U",
+          "Drop Q, close owned Branches and cancel scheduled work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Scheduling applies only to dequeued values. Deferred tasks reserve no slot and do not delay completion. With k = 1, a synchronous source can finish before a deferred child starts. Deep synchronous recursion is stack limited. A projection thrown inside a separately scheduled task can escape via the scheduler. Inline projection may still run after downstream take(1) closes during emit.",
+      "trace": "Source 1, f(x) emits x + 1 for x < 3 and is empty otherwise. Without S → 1, 2, 3, C."
+    },
+    {
+      "id": "P:mergeScan",
+      "entrypoint": "rxjs/operators",
+      "export": "mergeScan",
+      "sources": [
+        "src/internal/operators/mergeScan.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "accumulator f, seed, concurrent k = ∞",
+      "intent": "Remember each Branch result as the state used for subsequent admissions.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Remembered state s ← seed. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < k, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(f(s,x,h)) as b."
+        ],
+        [
+          "b.N(y)",
+          "s ← y. Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < k, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "The seed alone produces no output. Overlapping Branches may start with the same state, and a late result can overwrite a newer result. k = 1 serializes the work.",
+      "trace": "Seed 0, k = 2. Inputs 1, 2 both read 0. Results arrive 2 then 1 → 2, 1. The next admission reads 1."
+    },
+    {
+      "id": "P:switchScan",
+      "entrypoint": "rxjs/operators",
+      "export": "switchScan",
+      "sources": [
+        "src/internal/operators/switchScan.ts",
+        "src/internal/operators/switchMap.ts"
+      ],
+      "params": "accumulator f, seed",
+      "intent": "Replace ongoing work and feed its last delivered state to the next projection.",
+      "state": "s ← seed. Current Branch b ← ∅, done ← false, i ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If b exists, close(b) first. Set h ← i and increment i. Evaluate f(s,x,h), install a fresh b, then open the result as b."
+        ],
+        [
+          "b.N(y)",
+          "s ← y before emit(y)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "No seed emission. A replaced Branch that emitted nothing leaves s unchanged. Results already committed by that Branch remain in s.",
+      "trace": "Start at 0. A emits 4 before B arrives. B reads 4. A’s late 9 is ignored. B emits 5 → 4, 5."
+    }
+  ]
+}

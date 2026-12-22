@@ -1,0 +1,86 @@
+{
+  "id": "F27",
+  "title": "Completion-driven resubscription",
+  "law": "Only successful completion drives the repeat decision. A requested total of zero can prevent even the first source activation.",
+  "lifetime": "Private attempt bookkeeping. A delay or a notification stream can control reactivation.",
+  "entries": [
+    {
+      "id": "P:repeat",
+      "entrypoint": "rxjs/operators",
+      "export": "repeat",
+      "sources": [
+        "src/internal/operators/repeat.ts"
+      ],
+      "params": "count = ∞ or {count, delay?}",
+      "intent": "Start again after successful completion until the requested total is reached.",
+      "state": "n ← 0 completed attempts, gate ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "If count ≤ 0 then end without opening source. Otherwise open(source)."
+        ],
+        [
+          "N(x)",
+          "emit(x)."
+        ],
+        [
+          "C",
+          "n ← n+1. If n ≥ count then end. Otherwise finish teardown, then open(source) again if delay is absent, or open timer(delay) or delay(n) as gate."
+        ],
+        [
+          "gate.N(_)",
+          "close(gate), open(source)."
+        ],
+        [
+          "gate.C without a value",
+          "end."
+        ],
+        [
+          "Source or gate E(e)",
+          "fail(e)."
+        ]
+      ],
+      "edge": "count includes the first attempt. The source subscription must return before an immediate synchronous repeat. A numeric delay uses asyncScheduler. Repeating a synchronously empty source without bound can exhaust the stack.",
+      "trace": "repeat(2) on N(a) C → N(a) N(a) C. repeat(0) → C."
+    },
+    {
+      "id": "P:repeatWhen",
+      "entrypoint": "rxjs/operators",
+      "export": "repeatWhen",
+      "sources": [
+        "src/internal/operators/repeatWhen.ts"
+      ],
+      "params": "notifier(completions)",
+      "intent": "Feed completions into a controller that can reopen the source.",
+      "state": "done ← false, stopped ← false. completions, control h and handle p ← ∅. Pending restart b ← false.",
+      "rules": [
+        [
+          "Start or restart",
+          "done ← false. Assign p when open(source) returns. If b then close(p), clear p and b and restart."
+        ],
+        [
+          "N(x)",
+          "emit(x)."
+        ],
+        [
+          "C",
+          "done ← true. If stopped then end. Otherwise create completions and open notifier(completions) as h on first use, then send undefined to completions."
+        ],
+        [
+          "h.N(_)",
+          "If p exists, restart. Otherwise b ← true."
+        ],
+        [
+          "h.C",
+          "stopped ← true. If done then end."
+        ],
+        [
+          "E(e) from either channel",
+          "fail(e)."
+        ]
+      ],
+      "edge": "The completion test uses two flags. A notifier that finishes after reopening an asynchronous source lets that attempt finish. Independent control pulses can overlap attempts and the flag does not count active attempts.",
+      "trace": "First C, h.N(tick), second asynchronous attempt starts, h.C, N(a) C → N(a) C."
+    }
+  ]
+}

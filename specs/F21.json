@@ -1,0 +1,222 @@
+{
+  "id": "F21",
+  "title": "Inner-stream admission policies",
+  "law": "Count admitted subscriptions, including subscriptions to the same description. At most one is active for concatAll, switchAll and exhaustAll.",
+  "lifetime": "Private active set. Branches supply their own event times and may themselves be live.",
+  "entries": [
+    {
+      "id": "P:mergeAll",
+      "entrypoint": "rxjs/operators",
+      "export": "mergeAll",
+      "sources": [
+        "src/internal/operators/mergeAll.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "concurrent k = ∞",
+      "intent": "Allow incoming ObservableInputs to overlap up to k active subscriptions.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < k, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(x) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < k, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Equivalent to mergeMap(x ⇒ x, k). Queued live inputs can emit before their subscription starts.",
+      "trace": "A and B arrive, k = 2. A emits 1, B emits 2, A emits 3 → 1, 2, 3."
+    },
+    {
+      "id": "P:concatAll",
+      "entrypoint": "rxjs/operators",
+      "export": "concatAll",
+      "sources": [
+        "src/internal/operators/concatAll.ts",
+        "src/internal/operators/mergeInternals.ts"
+      ],
+      "params": "none",
+      "intent": "Connect to incoming ObservableInputs one at a time in arrival order.",
+      "state": "B is the set of active Branches, initially empty. Q is an empty FIFO of waiting inputs. done ← false, i ← 0. Each admitted Branch b keeps its input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If |B| < 1, admit(x) immediately. Otherwise append x to Q."
+        ],
+        [
+          "admit(x)",
+          "Reserve b in B, set h ← i, increment i, then open(x) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "On normal Branch finalization remove b from B. While Q is nonempty and |B| < 1, admit(popFront(Q)). Check finish."
+        ],
+        [
+          "C",
+          "done ← true. Check finish."
+        ],
+        [
+          "finish when done and B, Q both empty",
+          "end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard Q and close active work on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Equivalent to mergeAll(1). A queued live input may have already finished when its turn arrives.",
+      "trace": "A and B arrive. B emits 1 while A runs. A.C then B emits 2 → only 2 from B if B has no replay."
+    },
+    {
+      "id": "P:switchAll",
+      "entrypoint": "rxjs/operators",
+      "export": "switchAll",
+      "sources": [
+        "src/internal/operators/switchAll.ts"
+      ],
+      "params": "none",
+      "intent": "Keep the newest incoming ObservableInput connected.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "If b exists, close(b) first. Set h ← i and increment i. Evaluate x, install a fresh b, then open the result as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Equivalent to switchMap(x ⇒ x). Even the same input object is disconnected and opened again when it arrives twice.",
+      "trace": "A, B, C. A emits late. B emits y then completes → y, C."
+    },
+    {
+      "id": "P:exhaustAll",
+      "entrypoint": "rxjs/operators",
+      "export": "exhaustAll",
+      "sources": [
+        "src/internal/operators/exhaustAll.ts"
+      ],
+      "params": "none",
+      "intent": "Connect to an incoming ObservableInput only while idle.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x) when b exists",
+          "Ignore x. Leave i and the running Branch unchanged."
+        ],
+        [
+          "N(x) when b = ∅",
+          "Reserve b, set h ← i, increment i, then open(x) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Equivalent to exhaustMap(x ⇒ x). An ignored Branch is never opened by this subscription.",
+      "trace": "A starts. B arrives and is ignored. A.C then D arrives → open D."
+    },
+    {
+      "id": "P:exhaust",
+      "entrypoint": "rxjs/operators",
+      "export": "exhaust",
+      "sources": [
+        "src/internal/operators/exhaust.ts",
+        "src/internal/operators/exhaustAll.ts"
+      ],
+      "params": "none",
+      "intent": "Accept only the first competing Branch during each busy interval.",
+      "state": "Current Branch b ← ∅, done ← false, i ← 0. Each Branch keeps input x, index h and local index j ← 0.",
+      "rules": [
+        [
+          "N(x) when b exists",
+          "Ignore x. Leave i and the running Branch unchanged."
+        ],
+        [
+          "N(x) when b = ∅",
+          "Reserve b, set h ← i, increment i, then open(x) as b."
+        ],
+        [
+          "b.N(y)",
+          "Let v ← y. Increment j and emit(v)."
+        ],
+        [
+          "b.C",
+          "b ← ∅. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If b = ∅, end. Otherwise wait for b.C."
+        ],
+        [
+          "E(e) from source or active b",
+          "fail(e), closing source and Branch."
+        ],
+        [
+          "U",
+          "Close source and current Branch silently."
+        ]
+      ],
+      "edge": "Exact function alias of exhaustAll. Source completion still lets the active Branch finish.",
+      "trace": "A then B then source C while A runs. A emits 7 and completes → 7, C."
+    }
+  ]
+}

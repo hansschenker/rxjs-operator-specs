@@ -1,0 +1,89 @@
+{
+  "id": "F09",
+  "title": "Input adaptation and scheduled conversion",
+  "law": "The input protocol determines whether work is already in progress and how far closing a subscription can reach.",
+  "lifetime": "Adaptation inherits the producer’s sharing. Scheduled conversion delegates ordering to the supplied scheduler.",
+  "entries": [
+    {
+      "id": "C:from",
+      "entrypoint": "rxjs",
+      "export": "from",
+      "sources": [
+        "src/internal/observable/from.ts",
+        "src/internal/observable/innerFrom.ts"
+      ],
+      "params": "input, scheduler?",
+      "intent": "Adapt an input according to its protocol.",
+      "state": "Select the input kind at construction. On subscription, keep a cursor, iterator, reader or handle as required.",
+      "rules": [
+        [
+          "Scheduler provided",
+          "Delegate to C:scheduled."
+        ],
+        [
+          "Observable or interop",
+          "A native Observable is returned unchanged. For interop call the observable method on start and subscribe to its result. Mirror N, C and E."
+        ],
+        [
+          "Array-like",
+          "Read indices in increasing order while open, emitting each value synchronously, then end."
+        ],
+        [
+          "Promise-like",
+          "On fulfillment while open emit(value) and end. On rejection fail(reason)."
+        ],
+        [
+          "Async iterable or iterable",
+          "Pull in order, awaiting each asynchronous step. Emit each item, end on done, fail on iteration error."
+        ],
+        [
+          "Readable stream-like",
+          "Adapt the reader to asynchronous iteration and release the lock on exit."
+        ],
+        [
+          "U",
+          "Detach or stop the loop. A pending asynchronous step may settle before iteration cleanup. Suppress further delivery."
+        ]
+      ],
+      "edge": "Dispatch precedence after native identity is interop, array-like, promise, async iterable, iterable, readable. Invalid inputs throw at construction. A promise or live producer can already be running.",
+      "trace": "from([1,2]) → N(1) N(2) C. A downstream take(1) can stop the loop after 1."
+    },
+    {
+      "id": "C:scheduled",
+      "entrypoint": "rxjs",
+      "export": "scheduled",
+      "sources": [
+        "src/internal/scheduled/scheduled.ts",
+        "src/internal/scheduled/scheduleAsyncIterable.ts",
+        "src/internal/scheduled/scheduleIterable.ts"
+      ],
+      "params": "input, scheduler S",
+      "intent": "Let S control how an input is activated or stepped.",
+      "state": "Owned tasks ← empty. Input protocol selects a cursor, iterator or subscription.",
+      "rules": [
+        [
+          "Observable or promise-like",
+          "Use innerFrom(input) with subscribeOn(S) and observeOn(S). Schedule subscription and each notification."
+        ],
+        [
+          "Array-like",
+          "Schedule index 0. Each task emits one item and schedules the next task. The task at length ends."
+        ],
+        [
+          "Iterable",
+          "Schedule iterator acquisition and repeated steps. Emit each item, end on done, fail on a thrown next(). Call return if present on teardown."
+        ],
+        [
+          "Async iterable or readable",
+          "Schedule iterator creation and repeated requests. Each fulfilled request emits one value or ends on done."
+        ],
+        [
+          "U",
+          "Cancel owned tasks and subscriptions, suppress late delivery."
+        ]
+      ],
+      "edge": "Async requests can overlap. The 7.8.2 scheduled async-iterator path has no rejection handler on next(). Scope here assumes fulfilling steps and a scheduler that permits progress.",
+      "trace": "scheduled([a,b],S) → S runs emit(a), emit(b), end in three actions. U before the first action gives no output."
+    }
+  ]
+}

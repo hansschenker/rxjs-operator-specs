@@ -1,0 +1,52 @@
+{
+  "id": "F34",
+  "title": "WebSocket channels",
+  "law": "Incoming values are multicast and outgoing writes use the active socket or its pre-open queue. A listener leaving only shuts the connection when it was the last.",
+  "lifetime": "A socket subject shares one active channel across listeners. Host events determine timing.",
+  "entries": [
+    {
+      "id": "X:webSocket",
+      "entrypoint": "rxjs/webSocket",
+      "export": "webSocket",
+      "sources": [
+        "src/internal/observable/dom/webSocket.ts",
+        "src/internal/observable/dom/WebSocketSubject.ts"
+      ],
+      "params": "URL or WebSocketSubjectConfig",
+      "intent": "Share a bidirectional socket, queue outgoing messages before open and distribute received values.",
+      "state": "Per returned subject, socket ← ∅, inbound Subject, outbound replay queue Q ← empty, listener set L ← empty. Default codecs are JSON stringify and parse.",
+      "rules": [
+        [
+          "Client joins",
+          "On first connection create the socket, install handlers and attach to inbound. Additional clients share this socket."
+        ],
+        [
+          "Outbound next(x)",
+          "Before open enqueue x. While open serialize and send x."
+        ],
+        [
+          "Host open",
+          "Notify openObserver, install sender, then drain Q in order."
+        ],
+        [
+          "Host message",
+          "Deserialize and multicast to L. Decode failure errors the inbound subject."
+        ],
+        [
+          "Outbound complete or error",
+          "Once open, request close normally or with the supplied code and reason. A missing truthy error code gives inbound TypeError. A pre-open terminal is queued."
+        ],
+        [
+          "Host error or close",
+          "Host error fails inbound. Clean close completes it, unclean close errors it. Reset connection state for later listeners."
+        ],
+        [
+          "Last client U",
+          "Request close when connecting or open and reset state. No terminal is sent to that client."
+        ]
+      ],
+      "edge": "multiplex sends a subscribe message per listener, filters incoming messages and sends an unsubscribe message on teardown. Scope assumes a valid constructor, serializer and no overlapping stale socket callbacks.",
+      "trace": "Queue q, A and B join, host opens → send q once. Receive x → both see x. A leaves, B leaves → close requested."
+    }
+  ]
+}

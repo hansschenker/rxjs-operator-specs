@@ -1,0 +1,309 @@
+{
+  "id": "F19",
+  "title": "Multi-source value joins",
+  "law": "Index alignment consumes queued inputs. Latest-value joins reuse values. A final-value join needs successful completion from every participant.",
+  "lifetime": "Each result subscription owns its input handles. Existing live sources keep their sharing.",
+  "entries": [
+    {
+      "id": "C:combineLatest",
+      "entrypoint": "rxjs",
+      "export": "combineLatest",
+      "sources": [
+        "src/internal/observable/combineLatest.ts"
+      ],
+      "params": "inputs as array, plain record or rest, resultSelector?, scheduler?",
+      "intent": "Combine the latest values whenever any participating source changes.",
+      "state": "n ← input count. V ← n absent slots, missing ← n, active ← n.",
+      "rules": [
+        [
+          "Start",
+          "If n = 0 delegate to from([],scheduler), which ends immediately without a scheduler. Otherwise open inputs in order. A supplied scheduler schedules setup, input subscription tasks and input conversion via scheduled."
+        ],
+        [
+          "j.N(x)",
+          "If V[j] absent decrement missing. Store x in V[j]. When missing = 0 emit a fresh snapshot in input order or by key, with optional projection."
+        ],
+        [
+          "j.C",
+          "Decrement active, retaining V[j]. When active = 0 end."
+        ],
+        [
+          "j.E(e)",
+          "fail(e)."
+        ]
+      ],
+      "edge": "Completing an empty participant leaves one slot permanently absent. The result can stay open if another input never completes. Sequential synchronous setup can overwrite earlier values before readiness.",
+      "trace": "combineLatest([of(1,2),of(a,b)]) → N([2,a]) N([2,b]) C."
+    },
+    {
+      "id": "P:combineLatestWith",
+      "entrypoint": "rxjs/operators",
+      "export": "combineLatestWith",
+      "sources": [
+        "src/internal/operators/combineLatestWith.ts"
+      ],
+      "params": "…other inputs",
+      "intent": "Recompute a snapshot on every input after each has supplied its first value.",
+      "state": "L ← [source, …other inputs]. In join phase each input j has latest V[j] ← ∅ and a separate seen[j] ← false. Active count a ← length(L).",
+      "rules": [
+        [
+          "Start",
+          "Open inputs from L in order. Synchronous notifications can arrive during setup."
+        ],
+        [
+          "Input j.N(x)",
+          "V[j] ← x, seen[j] ← true. If all seen, set tuple ← a fresh copy of V in list order and emit(tuple)."
+        ],
+        [
+          "Input j.C",
+          "Keep its last value and seen flag. Decrement a. If a = 0, end."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A sole array is expanded as the other inputs by the underlying pipeable combineLatest. With no others each x produces [x]. An empty input paired with a never-ending input stays silent and open.",
+      "trace": "A1, B1, B2, A.C, B3, B.C → [A1,B1], [A1,B2], [A1,B3], C."
+    },
+    {
+      "id": "P:combineLatest",
+      "entrypoint": "rxjs/operators",
+      "export": "combineLatest",
+      "sources": [
+        "src/internal/operators/combineLatest.ts",
+        "src/internal/observable/combineLatest.ts"
+      ],
+      "params": "other inputs as a list or single array, [projection p]",
+      "intent": "After all inputs have spoken, emit their latest values whenever any input changes.",
+      "state": "L ← [source, …other inputs]. In join phase each input j has latest V[j] ← ∅ and a separate seen[j] ← false. Active count a ← length(L).",
+      "rules": [
+        [
+          "Start",
+          "Open inputs from L in order. Synchronous notifications can arrive during setup."
+        ],
+        [
+          "Input j.N(x)",
+          "V[j] ← x, seen[j] ← true. If all seen, set tuple ← a fresh copy of V in list order and emit(p(…tuple)) if a projection p is supplied, otherwise emit(tuple)."
+        ],
+        [
+          "Input j.C",
+          "Keep its last value and seen flag. Decrement a. If a = 0, end."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "A sole array argument is expanded as the other inputs. An input that ends empty prevents any result, but completion still waits for all inputs.",
+      "trace": "Source emits 1, 2, C synchronously. Other emits a, b, C synchronously → [2,a], [2,b], C."
+    },
+    {
+      "id": "C:zip",
+      "entrypoint": "rxjs",
+      "export": "zip",
+      "sources": [
+        "src/internal/observable/zip.ts"
+      ],
+      "params": "array or ...inputs, resultSelector?",
+      "intent": "Pair the j-th values of all inputs, regardless of arrival time.",
+      "state": "For each input k, Q[k] ← empty FIFO, done[k] ← false.",
+      "rules": [
+        [
+          "Start",
+          "With zero inputs end. Otherwise open inputs in order while live."
+        ],
+        [
+          "k.N(x)",
+          "Enqueue x. If every queue has data, pop one per input, emit the tuple or its projection, then check finish."
+        ],
+        [
+          "k.C",
+          "done[k] ← true. Check finish."
+        ],
+        [
+          "Finish when any done queue is empty",
+          "end and discard residual queues."
+        ]
+      ],
+      "edge": "A fast source can accumulate unbounded storage. A completed source can still supply queued values.",
+      "trace": "zip([of(1,2),of(a)]) → N([1,a]) C."
+    },
+    {
+      "id": "P:zipWith",
+      "entrypoint": "rxjs/operators",
+      "export": "zipWith",
+      "sources": [
+        "src/internal/operators/zipWith.ts",
+        "src/internal/observable/zip.ts"
+      ],
+      "params": "…other inputs",
+      "intent": "Pair the first value of each input, then the second of each, and so on.",
+      "state": "L ← [source, …other inputs]. In join phase each input j has FIFO Q[j] ← [] and done[j] ← false.",
+      "rules": [
+        [
+          "Start",
+          "Open inputs from L in order while the destination stays open."
+        ],
+        [
+          "Input j.N(x)",
+          "Append x to Q[j]. If all queues are nonempty, remove one head from each in list order to form tuple and emit(tuple). After delivery, end if any completed input now has an empty queue."
+        ],
+        [
+          "Input j.C",
+          "done[j] ← true. If Q[j] is empty, end immediately. Otherwise retain its remaining values."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "Faster inputs can accumulate unbounded queues. With no others each x produces [x]. A single array is one iterable input.",
+      "trace": "A1, A2, A.C, B1, B2 → [A1,B1], [A2,B2], C before B.C."
+    },
+    {
+      "id": "P:zip",
+      "entrypoint": "rxjs/operators",
+      "export": "zip",
+      "sources": [
+        "src/internal/operators/zip.ts"
+      ],
+      "params": "…other inputs or one array, [projection p]",
+      "intent": "Match inputs by position and release a tuple whenever every queue can contribute.",
+      "state": "L ← [source, …other inputs]. In join phase each input j has FIFO Q[j] ← [] and done[j] ← false.",
+      "rules": [
+        [
+          "Start",
+          "Open inputs from L in order while the destination stays open."
+        ],
+        [
+          "Input j.N(x)",
+          "Append x to Q[j]. If all queues are nonempty, remove one head from each in list order to form tuple and emit(p(…tuple)) if a projection p is supplied, otherwise emit(tuple). After delivery, end if any completed input now has an empty queue."
+        ],
+        [
+          "Input j.C",
+          "done[j] ← true. If Q[j] is empty, end immediately. Otherwise retain its remaining values."
+        ],
+        [
+          "Any input E(e) or U during join",
+          "Release stored values and close all owned subscriptions on termination. Only the error sends fail(e)."
+        ]
+      ],
+      "edge": "The pipeable array overload forwards its array as one input after the source. An array of Observables therefore contributes Observable objects as values. Spread it to pair the streams independently.",
+      "trace": "Source 1, 2, C and other a, C → [1,a], C. The unmatched 2 is released."
+    },
+    {
+      "id": "C:forkJoin",
+      "entrypoint": "rxjs",
+      "export": "forkJoin",
+      "sources": [
+        "src/internal/observable/forkJoin.ts"
+      ],
+      "params": "array, plain record or ...inputs, resultSelector?",
+      "intent": "Wait for all final values and emit exactly one complete collection if possible.",
+      "state": "n ← input count, V ← n absent slots, remaining ← n.",
+      "rules": [
+        [
+          "Start",
+          "If n = 0 then end. Otherwise attempt each subscription in input order."
+        ],
+        [
+          "j.N(x)",
+          "V[j] ← x, replacing any previous value."
+        ],
+        [
+          "j.C when V[j] absent",
+          "end immediately without emitting a partial result."
+        ],
+        [
+          "j.C when V[j] present",
+          "Decrement remaining. At 0 emit V in input order or by key with optional projection, then end."
+        ],
+        [
+          "j.E(e)",
+          "fail(e)."
+        ]
+      ],
+      "edge": "When an earlier synchronous input ends empty, the setup loop may still invoke later subscriptions with closed subscribers. A noncompleting input blocks a successful join.",
+      "trace": "forkJoin([of(1,2),of(a)]) → N([2,a]) C. forkJoin([NEVER,EMPTY]) → C."
+    },
+    {
+      "id": "P:withLatestFrom",
+      "entrypoint": "rxjs/operators",
+      "export": "withLatestFrom",
+      "sources": [
+        "src/internal/operators/withLatestFrom.ts"
+      ],
+      "params": "…other inputs, [projection p]",
+      "intent": "Use source values as the sole trigger. Read the most recent value of each other input at that moment.",
+      "state": "For each other input j, V[j] ← ∅ and seen[j] ← false. ready ← false.",
+      "rules": [
+        [
+          "Start",
+          "Open all other inputs in order, then open(source)."
+        ],
+        [
+          "Other j.N(y)",
+          "V[j] ← y, seen[j] ← true. If all seen, ready ← true."
+        ],
+        [
+          "Other j.C",
+          "Retain V[j] and seen[j]."
+        ],
+        [
+          "N(x) when ready",
+          "Form tuple ← [x, …V]. If p is supplied, emit(p(…tuple)), otherwise emit(tuple)."
+        ],
+        [
+          "N(x) before ready",
+          "Discard x."
+        ],
+        [
+          "C",
+          "end and close all other subscriptions."
+        ],
+        [
+          "Any E(e)",
+          "fail(e)."
+        ]
+      ],
+      "edge": "If any other input completes empty, ready stays false. In 7.8.2 zero other inputs also leaves ready false because no other N can set it.",
+      "trace": "Source a, other 1, other 2, source b, other C, source c, source C → [b,2], [c,2], C."
+    },
+    {
+      "id": "P:sequenceEqual",
+      "entrypoint": "rxjs/operators",
+      "export": "sequenceEqual",
+      "sources": [
+        "src/internal/operators/sequenceEqual.ts"
+      ],
+      "params": "compareTo, comparator eq defaulting to strict equality (===)",
+      "intent": "Compare values by position, accounting for different arrival times.",
+      "state": "Two inputs A = source and B = compareTo. Each side j keeps FIFO Q[j] ← [] and done[j] ← false. k denotes the opposite side.",
+      "rules": [
+        [
+          "Start",
+          "open(A), then open(B)."
+        ],
+        [
+          "j.N(x) with nonempty Q[k]",
+          "Remove y from the head of Q[k]. If eq(x,y) is falsy, emit(false) then end."
+        ],
+        [
+          "j.N(x) with empty Q[k]",
+          "If done[k], emit(false) then end. Otherwise append x to Q[j]."
+        ],
+        [
+          "j.C",
+          "done[j] ← true. If done[k], emit(Q[k] is empty) then end. Close side j."
+        ],
+        [
+          "Either E(e) or U",
+          "Drop queues and close both on termination. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "7.8.2 passes the arriving value first to eq. Its second completion checks only the opposite queue. If unmatched values remain solely on the last side to finish, the implementation can report true for unequal lengths.",
+      "trace": "A emits 1, B completes empty, A completes → true, C in 7.8.2. Reversing just the completions gives false, C."
+    }
+  ]
+}

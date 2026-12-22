@@ -1,0 +1,212 @@
+{
+  "id": "F17",
+  "title": "Buffered batches",
+  "law": "For every arrival, membership is fixed by the open batches at that step, including any batch started for that arrival. Overlap can duplicate membership and gaps can omit it.",
+  "lifetime": "Private arrays. Count, control events or scheduled boundaries govern their lifetime.",
+  "entries": [
+    {
+      "id": "P:bufferCount",
+      "entrypoint": "rxjs/operators",
+      "export": "bufferCount",
+      "sources": [
+        "src/internal/operators/bufferCount.ts"
+      ],
+      "params": "bufferSize n, startBufferEvery k = n when null or omitted",
+      "intent": "Start a batch every k source arrivals. Release each once it holds n values.",
+      "state": "i ← 0 and ordered list B ← [] of active batches. Ordinarily n and k are positive integers.",
+      "rules": [
+        [
+          "N(x)",
+          "If i mod k = 0, append a new empty batch to B. Increment i. Append x to every active batch."
+        ],
+        [
+          "after each append pass",
+          "In opening order remove and emit each batch with length ≥ n."
+        ],
+        [
+          "C",
+          "emit each remaining batch in opening order, then end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard all pending batches and close owned work. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "k < n gives overlap. k > n leaves gaps. An empty source or an exact contiguous multiple creates no extra empty batch. Explicit k = 0 passes no start test in JavaScript.",
+      "trace": "n = 2, k = 1. a, b, c, C → [a,b], [b,c], [c], C."
+    },
+    {
+      "id": "P:buffer",
+      "entrypoint": "rxjs/operators",
+      "export": "buffer",
+      "sources": [
+        "src/internal/operators/buffer.ts"
+      ],
+      "params": "closingNotifier G",
+      "intent": "Collect values into one array until the next boundary signal.",
+      "state": "Current batch b ← [].",
+      "rules": [
+        [
+          "start",
+          "open(source), then subscribe to G."
+        ],
+        [
+          "N(x)",
+          "Append x to b."
+        ],
+        [
+          "G.N(_)",
+          "Save b as old, set b ← [], then emit(old)."
+        ],
+        [
+          "G.C",
+          "Retire G. Continue collecting."
+        ],
+        [
+          "C",
+          "emit(b) even when empty, then end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard all pending batches and close owned work. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "An empty source emits one empty array. A synchronous finite source can finish before G has any effect.",
+      "trace": "G signals and completes at 1. a@2, C@3 → []@1, [a]@3, C@3."
+    },
+    {
+      "id": "P:bufferTime",
+      "entrypoint": "rxjs/operators",
+      "export": "bufferTime",
+      "sources": [
+        "src/internal/operators/bufferTime.ts",
+        "src/internal/util/executeSchedule.ts"
+      ],
+      "params": "span Δ, [creation interval k], [max size n = ∞], [scheduler S = asyncScheduler]",
+      "intent": "Collect batches bounded by elapsed time or capacity, optionally with periodic starts.",
+      "state": "Ordered list B ← [] of (array, expiry task) pairs. Periodic mode iff k is supplied, non-null and ≥ 0. Otherwise use contiguous mode.",
+      "rules": [
+        [
+          "start",
+          "In periodic mode schedule repeated starts k units apart on S. Start the first batch immediately, then open(source)."
+        ],
+        [
+          "start batch",
+          "Append a fresh empty array to B and schedule its expiry after Δ on S."
+        ],
+        [
+          "N(x)",
+          "For each record in a snapshot of B, append x to its array. If length ≥ n, release that record immediately."
+        ],
+        [
+          "expiry for active record",
+          "Release that record."
+        ],
+        [
+          "release",
+          "Cancel expiry, remove the record, emit its array. In contiguous mode immediately start a replacement."
+        ],
+        [
+          "C",
+          "Drain B in opening order, emitting every residual array including empty arrays. Do not restart. Then end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard all pending batches and close owned work. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "Periodic starts can overlap or leave gaps, especially after an early capacity release. A falsy maximum becomes ∞. A zero creation interval depends on scheduler progress.",
+      "trace": "Contiguous mode, Δ = 4 and n = 2. a@1, b@2, C@7 → [a,b]@2, []@6, []@7, C@7."
+    },
+    {
+      "id": "P:bufferToggle",
+      "entrypoint": "rxjs/operators",
+      "export": "bufferToggle",
+      "sources": [
+        "src/internal/operators/bufferToggle.ts"
+      ],
+      "params": "openings G, closingSelector d(o)",
+      "intent": "Let each opening start an independent batch with its own closing signal.",
+      "state": "Ordered active records B ← []. Each record has an array and a closing subscription D.",
+      "rules": [
+        [
+          "start",
+          "open(G), then open(source)."
+        ],
+        [
+          "G.N(o)",
+          "Append a fresh empty array b to B, then open(d(o)) as its D."
+        ],
+        [
+          "G.C",
+          "Stop adding batches. Existing batches remain."
+        ],
+        [
+          "N(x)",
+          "Append x to every active array. If none are active, discard x."
+        ],
+        [
+          "D.N(_) for b",
+          "Remove b from B, emit(b) including an empty array, then close its closing subscription."
+        ],
+        [
+          "D.C without N",
+          "If no earlier next closed b, keep b open for the rest of the source."
+        ],
+        [
+          "C",
+          "Drain B in opening order, emitting every remaining array. Then end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard all pending batches and close owned work. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "In 7.8.2 a closer emitting multiple values synchronously during subscription can emit the same array repeatedly. Its subscription is attached to the closing handle only after subscribe returns.",
+      "trace": "Two batches start at 0. One closes at 2 and the other has EMPTY as closer. a@1, b@3, C@4 → [a]@2, [a,b]@4, C@4."
+    },
+    {
+      "id": "P:bufferWhen",
+      "entrypoint": "rxjs/operators",
+      "export": "bufferWhen",
+      "sources": [
+        "src/internal/operators/bufferWhen.ts"
+      ],
+      "params": "closingSelector d()",
+      "intent": "Collect contiguous batches and generate a fresh closing input for each one.",
+      "state": "Current batch b ← ∅, current closer D ← ∅.",
+      "rules": [
+        [
+          "start",
+          "Rotate once, then open(source)."
+        ],
+        [
+          "rotate",
+          "Close the prior D. Save b as old and set b ← []. If old exists, emit(old). Install a new D and open(d()) as D."
+        ],
+        [
+          "N(x)",
+          "Append x to b."
+        ],
+        [
+          "D.N(_)",
+          "Rotate."
+        ],
+        [
+          "D.C without N",
+          "Retire D. Leave b in place until the source terminates."
+        ],
+        [
+          "C",
+          "emit(b) including an empty array, then end."
+        ],
+        [
+          "E(e) from any input or U",
+          "Discard all pending batches and close owned work. Only an error sends fail(e)."
+        ]
+      ],
+      "edge": "A closer that always signals synchronously can cause unbounded recursive rotation before the source connects. A closer that merely completes does not rotate.",
+      "trace": "First closer signals at 2, next closer is EMPTY. a@1, b@3, C@4 → [a]@2, [b]@4, C@4."
+    }
+  ]
+}

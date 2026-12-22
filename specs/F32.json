@@ -1,0 +1,176 @@
+{
+  "id": "F32",
+  "title": "Replay and publication policies",
+  "law": "Late-join output is determined jointly by the subject kind, stored history, expiry and terminal retention. Buffer size alone cannot predict it.",
+  "lifetime": "Connector state can outlive clients. Expiry uses the timestamp provider when history is read or written.",
+  "entries": [
+    {
+      "id": "P:shareReplay",
+      "entrypoint": "rxjs/operators",
+      "export": "shareReplay",
+      "sources": [
+        "src/internal/operators/shareReplay.ts",
+        "src/internal/operators/share.ts",
+        "src/internal/ReplaySubject.ts"
+      ],
+      "params": "bufferSize = ∞, windowTime = ∞, scheduler? or {bufferSize?, windowTime?, refCount, scheduler?}",
+      "intent": "Share a run and replay recent values to late listeners.",
+      "state": "P:share (all activation and reset rules inherited) with ReplaySubject connector, error reset true, completion reset false and zero-client reset = refCount (positional default false). Each subject keeps an initially empty FIFO R.",
+      "rules": [
+        [
+          "Source N(x)",
+          "Append x with expiry now + windowTime if finite, trim R, then multicast x."
+        ],
+        [
+          "Client joins",
+          "Apply share membership. Trim R, synchronously replay a snapshot oldest first while open, then deliver any retained terminal."
+        ],
+        [
+          "Trim",
+          "Retain at most bufferSize newest values and discard entries with expiry ≤ now. Both limits clamp to at least 1."
+        ],
+        [
+          "Source C or E(e)",
+          "C retains the completed subject. E(e) resets for future clients while failing current ones."
+        ],
+        [
+          "Last client leaves while live",
+          "With refCount true reset and disconnect. Otherwise keep the connection and buffer."
+        ]
+      ],
+      "edge": "The scheduler supplies timestamps, defaulting to the date clock. Replay is synchronous. Expiring all values after completion leaves a completed subject and does not start a new run.",
+      "trace": "of(1,2) through shareReplay(1). A receives 1,2,C and late B receives 2,C from the same run."
+    },
+    {
+      "id": "P:publish",
+      "entrypoint": "rxjs/operators",
+      "export": "publish",
+      "sources": [
+        "src/internal/operators/publish.ts"
+      ],
+      "params": "selector?",
+      "intent": "Publish live values to listeners on one connection.",
+      "state": "Manual mode has one fixed Subject per application to a source. No stored value.",
+      "rules": [
+        [
+          "With selector",
+          "Delegate to P:connect(selector) with a fresh Subject per subscription."
+        ],
+        [
+          "Without selector",
+          "Delegate to P:multicast(fixedSubject). Listeners attach first and connect() starts the source."
+        ],
+        [
+          "N(x)",
+          "Relay x to current listeners only."
+        ],
+        [
+          "C or E(e)",
+          "Relay and retain the terminal for late listeners in manual mode."
+        ]
+      ],
+      "edge": "Disconnecting before termination leaves the fixed subject usable on reconnect. A stopped fixed subject stays stopped.",
+      "trace": "A joins, connect, N(1), B joins, N(2) C → A sees 1,2,C and B sees 2,C."
+    },
+    {
+      "id": "P:publishBehavior",
+      "entrypoint": "rxjs/operators",
+      "export": "publishBehavior",
+      "sources": [
+        "src/internal/operators/publishBehavior.ts",
+        "src/internal/BehaviorSubject.ts"
+      ],
+      "params": "initialValue",
+      "intent": "Give each live listener the current value immediately.",
+      "state": "P:multicast with one fixed BehaviorSubject. v ← initialValue.",
+      "rules": [
+        [
+          "Client joins while live",
+          "Attach and immediately emit(v) to this client, even before connect()."
+        ],
+        [
+          "N(x) after connect",
+          "v ← x. Relay x to all live clients."
+        ],
+        [
+          "C or E(e)",
+          "Broadcast terminal. A late join receives only that terminal."
+        ],
+        [
+          "Disconnect",
+          "Apply manual multicast teardown. Keep v in the same subject."
+        ]
+      ],
+      "edge": "The seed is a real value. No cached value is sent to a subscriber after completion.",
+      "trace": "Seed 0, A joins, connect, N(1) C, B joins → A sees 0,1,C and B sees C."
+    },
+    {
+      "id": "P:publishLast",
+      "entrypoint": "rxjs/operators",
+      "export": "publishLast",
+      "sources": [
+        "src/internal/operators/publishLast.ts",
+        "src/internal/AsyncSubject.ts"
+      ],
+      "params": "none",
+      "intent": "Publish only the final value of a successfully completed run.",
+      "state": "P:multicast with one fixed AsyncSubject. Last v ← ∅.",
+      "rules": [
+        [
+          "N(x) after connect",
+          "v ← x without delivery."
+        ],
+        [
+          "C",
+          "Broadcast v if present, then end for each listener. Preserve this outcome for late subscribers."
+        ],
+        [
+          "E(e)",
+          "Discard pending value and fail current and late listeners."
+        ],
+        [
+          "Disconnect before terminal",
+          "Stop upstream with no flush. Keep subject state."
+        ]
+      ],
+      "edge": "No value is sent when the source completes empty. A nonterminating source never releases the last value.",
+      "trace": "After connect, N(1) N(2) C → N(2) C for both current and late listeners."
+    },
+    {
+      "id": "P:publishReplay",
+      "entrypoint": "rxjs/operators",
+      "export": "publishReplay",
+      "sources": [
+        "src/internal/operators/publishReplay.ts",
+        "src/internal/ReplaySubject.ts"
+      ],
+      "params": "bufferSize = ∞, windowTime = ∞, selector?, timestampProvider?",
+      "intent": "Reuse a replay buffer across connections.",
+      "state": "One fixed ReplaySubject per application to a source. R ← empty FIFO using the count and expiry law of P:shareReplay.",
+      "rules": [
+        [
+          "Start",
+          "Delegate to P:multicast(fixedReplaySubject, selector?). Without selector connect manually. With selector only its output is observed."
+        ],
+        [
+          "Subject receives N(x)",
+          "Append x, trim R and relay x to current listeners."
+        ],
+        [
+          "Subject receives C or E(e)",
+          "Retain the terminal after buffered values."
+        ],
+        [
+          "Listener joins subject",
+          "Trim R, replay synchronously, then send retained terminal if present."
+        ],
+        [
+          "Disconnect",
+          "The fixed subject retains R across manual disconnects."
+        ]
+      ],
+      "edge": "The third argument can supply a clock instead of a selector. An error is retained by this subject. Even selector mode uses the same subject instance for that application.",
+      "trace": "Buffer size 1. Connected source sends 1,2,E(e) → late listener sees 2,E(e)."
+    }
+  ]
+}

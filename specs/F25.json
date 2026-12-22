@@ -1,0 +1,113 @@
+{
+  "id": "F25",
+  "title": "Keyed groups and predicate splitting",
+  "law": "At most one current group exists per Map key. Two partition results have separate subscriptions and can observe different histories.",
+  "lifetime": "Per-outer key map. Group listeners share a channel and can retain the source. A duration controls eviction.",
+  "entries": [
+    {
+      "id": "P:groupBy",
+      "entrypoint": "rxjs/operators",
+      "export": "groupBy",
+      "sources": [
+        "src/internal/operators/groupBy.ts"
+      ],
+      "params": "key, {element = identity, duration?, connector = Subject factory}? or positional options",
+      "intent": "Publish a live stream for each key, then route values into that stream.",
+      "state": "G ← empty Map from key to subject. Active group subscriptions a ← 0. Outer cancellation requested u ← false.",
+      "rules": [
+        [
+          "N(x)",
+          "k ← key(x). If k is absent, install a new connector in G, emit its keyed Observable and open duration(group) if supplied. Send element(x) to the selected subject."
+        ],
+        [
+          "Group subscribe or leave",
+          "Count each actual group subscription in a. On leave decrement a and release upstream when u and a = 0."
+        ],
+        [
+          "Duration for k sends N(_) or C",
+          "Complete that group, close its duration and delete k. A later occurrence can reopen that key."
+        ],
+        [
+          "Duration for k sends E(e)",
+          "Error that group and evict k. Other groups and the outer stream can continue."
+        ],
+        [
+          "Source C",
+          "Complete all current groups, then end."
+        ],
+        [
+          "Source E(e) or routing function throws",
+          "Error all current groups, then fail(e)."
+        ],
+        [
+          "Outer U",
+          "Set u ← true. Suppress further outer delivery. Delay upstream teardown until a = 0, then close durations and clear G."
+        ]
+      ],
+      "edge": "Creation precedes delivery of the first value, so a synchronous subscriber can see it. An immediately closing duration can swallow it. Map keys use SameValueZero. Without a duration, keys can accumulate without bound.",
+      "trace": "Key by parity on 1,2,3,C with immediate group subscribers → odd receives 1,3,C and even receives 2,C. Outer emits odd, even, C."
+    },
+    {
+      "id": "C:partition",
+      "entrypoint": "rxjs",
+      "export": "partition",
+      "sources": [
+        "src/internal/observable/partition.ts"
+      ],
+      "params": "source, predicate, thisArg?",
+      "intent": "Return two independently subscribable views selected by a predicate and its negation.",
+      "state": "For each subscription to either output, i ← 0. Separate input subscriptions.",
+      "rules": [
+        [
+          "Construction",
+          "Adapt source for two P:filter descriptions. Apply predicate on the first and its negation on the second."
+        ],
+        [
+          "Start on side b",
+          "Open that side’s source independently."
+        ],
+        [
+          "N(x) on side b",
+          "Evaluate predicate(x,i) with thisArg, increment i and emit(x) only if truthiness matches b."
+        ],
+        [
+          "C, E(e) or U",
+          "Terminate or cancel this side only."
+        ]
+      ],
+      "edge": "The pair itself is not a single Observable. Side effects and predicate evaluations can occur twice, and live subscribers can start at different times.",
+      "trace": "partition([1,2,3],odd) with both sides observed → 1,3,C and 2,C."
+    },
+    {
+      "id": "P:partition",
+      "entrypoint": "rxjs/operators",
+      "export": "partition",
+      "sources": [
+        "src/internal/operators/partition.ts"
+      ],
+      "params": "predicate, thisArg?",
+      "intent": "Expose one output for matches and another for nonmatches.",
+      "state": "Two output descriptions indexed by b ∈ {true,false}. Each subscription has its own i ← 0.",
+      "rules": [
+        [
+          "Apply to source",
+          "Return [output(true), output(false)]."
+        ],
+        [
+          "Start on b",
+          "open(source) for this subscriber."
+        ],
+        [
+          "N(x) on b",
+          "j ← i, i ← i + 1. If Boolean(predicate.call(thisArg, x, j)) = b, emit(x) on b."
+        ],
+        [
+          "C, E(e) or U on b",
+          "Apply the usual terminal or cancellation rule to that subscription alone."
+        ]
+      ],
+      "edge": "Each side evaluates the predicate independently. Subscribing to both can start an on-demand producer twice. Complementary results require identical input histories and predicate results.",
+      "trace": "Even predicate on two runs of N(1) N(2) C → [N(2) C, N(1) C]"
+    }
+  ]
+}

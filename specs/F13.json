@@ -1,0 +1,78 @@
+{
+  "id": "F13",
+  "title": "Notifier-controlled participation",
+  "law": "A control value changes participation. Bare control completion does not open a skip gate or end a take gate.",
+  "lifetime": "Private source and notifier handles. Both producers contribute order.",
+  "entries": [
+    {
+      "id": "P:takeUntil",
+      "entrypoint": "rxjs/operators",
+      "export": "takeUntil",
+      "sources": [
+        "src/internal/operators/takeUntil.ts"
+      ],
+      "params": "notifier",
+      "intent": "Stop when a separate source sends its first signal.",
+      "state": "H denotes the notifier subscription. No retained data.",
+      "rules": [
+        [
+          "Start",
+          "open(notifier) as H. Only if still open, open(source)."
+        ],
+        [
+          "N(x)",
+          "emit(x)"
+        ],
+        [
+          "H.N(_)",
+          "end"
+        ],
+        [
+          "H.C",
+          "Continue with source."
+        ],
+        [
+          "H.E(e)",
+          "fail(e)"
+        ]
+      ],
+      "edge": "Synchronous notifier emission can prevent source activation. Empty notifier completion leaves the source unaffected. A notifier value completes the output, whereas U closes it silently.",
+      "trace": "N(a) H.N(0) N(b) C → N(a) C"
+    },
+    {
+      "id": "P:skipUntil",
+      "entrypoint": "rxjs/operators",
+      "export": "skipUntil",
+      "sources": [
+        "src/internal/operators/skipUntil.ts"
+      ],
+      "params": "notifier",
+      "intent": "Admit values after a separate source sends its first signal.",
+      "state": "Gate g ← false. Let H be the notifier subscription.",
+      "rules": [
+        [
+          "Start",
+          "open(notifier) as H, then open(source)."
+        ],
+        [
+          "H.N(_)",
+          "close(H), then g ← true."
+        ],
+        [
+          "H.C",
+          "Leave g unchanged."
+        ],
+        [
+          "H.E(e)",
+          "fail(e)"
+        ],
+        [
+          "N(x)",
+          "If g, emit(x)."
+        ]
+      ],
+      "edge": "An empty notifier leaves the gate shut through source completion. After a synchronous notifier error the implementation can still attempt to subscribe to the source with a closed subscriber.",
+      "trace": "N(a) H.N(0) N(b) C → N(b) C"
+    }
+  ]
+}

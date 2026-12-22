@@ -1,0 +1,78 @@
+{
+  "id": "F33",
+  "title": "HTTP transport sources",
+  "law": "Stopping delivery and aborting a request are separate actions. The adapter can abort only while it still owns the work.",
+  "lifetime": "Each subscription creates a request. Response, progress and abort events come from the host.",
+  "entries": [
+    {
+      "id": "X:fromFetch",
+      "entrypoint": "rxjs/fetch",
+      "export": "fromFetch",
+      "sources": [
+        "src/internal/observable/dom/fetch.ts"
+      ],
+      "params": "input, init with optional selector",
+      "intent": "Own a fetch request through response arrival or through the selected result.",
+      "state": "New AbortController per subscription, abortable ← true. Selected Branch b ← ∅.",
+      "rules": [
+        [
+          "Start",
+          "Mirror external signal aborts to the controller, including an already aborted signal. Start fetch with the internal signal."
+        ],
+        [
+          "Response arrives without selector",
+          "abortable ← false. emit(response), then end."
+        ],
+        [
+          "Response arrives with selector",
+          "Open selector(response) as b. Forward b.N(x). On b.C clear abortable and end."
+        ],
+        [
+          "Request rejection, selector throw or b.E(e)",
+          "Clear abortable and fail(e)."
+        ],
+        [
+          "U",
+          "Detach the external abort listener and close b if present. Abort the controller only while abortable."
+        ]
+      ],
+      "edge": "HTTP status alone does not cause a fetch rejection. Without a selector, reading a response body later lies outside the completed subscription. External abort while subscribed can surface an error.",
+      "trace": "Headers arrive, selector reads body, U before it completes → abort requested, no downstream terminal."
+    },
+    {
+      "id": "X:ajax",
+      "entrypoint": "rxjs/ajax",
+      "export": "ajax",
+      "sources": [
+        "src/internal/ajax/ajax.ts"
+      ],
+      "params": "URL or AjaxConfig",
+      "intent": "Run an XMLHttpRequest with optional progress notifications.",
+      "state": "One XHR per activation. Default method GET, async true, response type json, timeout 0. Upload and download progress disabled by default.",
+      "rules": [
+        [
+          "Start",
+          "Normalize request, create XHR, attach handlers, open, set headers and send."
+        ],
+        [
+          "Enabled progress event",
+          "Emit AjaxResponse for requested upload loadstart/progress/load or download loadstart/progress."
+        ],
+        [
+          "Load with status < 400",
+          "Build final download response, emit it and end. A response construction error fails the stream."
+        ],
+        [
+          "Load with status ≥ 400, network error or abort event",
+          "fail(AjaxError). A timeout event gives fail(AjaxTimeoutError)."
+        ],
+        [
+          "Teardown",
+          "Abort if readyState ≠ 4. U suppresses resulting downstream notifications."
+        ]
+      ],
+      "edge": "get, post, put, patch and delete configure this machine. getJSON additionally projects response. The optional progressSubscriber is a separate observer. Header serialization and transport-specific errors are host concerns.",
+      "trace": "Download progress enabled, progress then load 200 → N(progressResponse) N(finalResponse) C. Load 404 → E(AjaxError)."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "F28",
+  "title": "Notifications as stream values",
+  "law": "A terminal tag carried as a value does not close its receiving subscriber. Interpreting the tag can terminate it.",
+  "lifetime": "Private transformation. No extra clock, subscription or replay.",
+  "entries": [
+    {
+      "id": "P:materialize",
+      "entrypoint": "rxjs/operators",
+      "export": "materialize",
+      "sources": [
+        "src/internal/operators/materialize.ts"
+      ],
+      "params": "none",
+      "intent": "Turn each notification into a value that describes it.",
+      "state": "No retained data. Tag K(args) denotes a Notification instance of kind K.",
+      "rules": [
+        [
+          "N(x)",
+          "emit(tag N(x))"
+        ],
+        [
+          "C",
+          "emit(tag C), end"
+        ],
+        [
+          "E(e)",
+          "emit(tag E(e)), end"
+        ],
+        [
+          "U",
+          "Close upstream silently. Emit no tag."
+        ]
+      ],
+      "edge": "An upstream error is represented by the final data value. A consumer can cancel while processing that value.",
+      "trace": "N(3) E(e) → N(tag N(3)) N(tag E(e)) C"
+    },
+    {
+      "id": "P:dematerialize",
+      "entrypoint": "rxjs/operators",
+      "export": "dematerialize",
+      "sources": [
+        "src/internal/operators/dematerialize.ts"
+      ],
+      "params": "none",
+      "intent": "Interpret a notification carried as a value.",
+      "state": "No retained data. Read kind, value and error from each n.",
+      "rules": [
+        [
+          "N(n), n.kind = “N”",
+          "emit(n.value)"
+        ],
+        [
+          "N(n), n.kind = “E”",
+          "fail(n.error)"
+        ],
+        [
+          "N(n), n.kind = “C”",
+          "end"
+        ],
+        [
+          "N(n), malformed",
+          "Missing or non-string kind, including a nullish n, gives fail(TypeError). An unrecognized string kind gives end."
+        ]
+      ],
+      "edge": "The first terminal tag closes the subscription. A source C or E(e) without a tag still propagates normally.",
+      "trace": "N(tag N(3)) N(tag E(e)) C → N(3) E(e)"
+    }
+  ]
+}

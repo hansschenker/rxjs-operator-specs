@@ -1,0 +1,109 @@
+{
+  "id": "F29",
+  "title": "Lifecycle observation and resource scoping",
+  "law": "Observer hooks can inspect delivery and teardown independently. A successful resource acquisition requires a registered cleanup path for automatic release.",
+  "lifetime": "Each ordinary activation owns its hooks and cleanup. Teardown is an execution event.",
+  "entries": [
+    {
+      "id": "P:finalize",
+      "entrypoint": "rxjs/operators",
+      "export": "finalize",
+      "sources": [
+        "src/internal/operators/finalize.ts"
+      ],
+      "params": "callback",
+      "intent": "Run cleanup once when the connection closes, however it closes.",
+      "state": "Cleanup f ← callback. One registration per subscription.",
+      "rules": [
+        [
+          "Start",
+          "open(source). In a finally block add f to the subscriber, running f immediately if it is already closed."
+        ],
+        [
+          "N(x)",
+          "emit(x)"
+        ],
+        [
+          "C or E(e)",
+          "Forward the terminal. Closing the subscription runs registered cleanup."
+        ],
+        [
+          "U",
+          "Close silently and run registered cleanup."
+        ]
+      ],
+      "edge": "Synchronous termination can precede registration. Adding f to a closed subscriber runs it then. Teardown exceptions do not become a second terminal notification.",
+      "trace": "N(a) U → N(a) and one cleanup. C → C and one cleanup."
+    },
+    {
+      "id": "P:tap",
+      "entrypoint": "rxjs/operators",
+      "export": "tap",
+      "sources": [
+        "src/internal/operators/tap.ts"
+      ],
+      "params": "observer? or next?, error?, complete?",
+      "intent": "Run side effects at specific points in the subscription and notification protocol.",
+      "state": "Optional hooks h. Before any source terminal, early ← true. Missing hooks are no-ops.",
+      "rules": [
+        [
+          "Start",
+          "Call h.subscribe(). If it returns, install the tap subscriber and open(source)."
+        ],
+        [
+          "N(x)",
+          "Call h.next(x), then emit(x)."
+        ],
+        [
+          "C",
+          "early ← false, call h.complete(), then end."
+        ],
+        [
+          "E(e)",
+          "early ← false, call h.error(e), then fail(e)."
+        ],
+        [
+          "Synchronous throw q from subscribe, next, complete or error hook",
+          "Abort the pending action and fail(q)."
+        ],
+        [
+          "Installed tap subscriber torn down, including U",
+          "If early, call h.unsubscribe(). Then call h.finalize()."
+        ]
+      ],
+      "edge": "A throw from h.next closes the installed subscriber with early still true. A throw from h.subscribe prevents installation. Teardown hook exceptions follow teardown rules. With no hooks the operator is identity.",
+      "trace": "N(2) U → N(2). Hook order is subscribe, next(2), unsubscribe, finalize."
+    },
+    {
+      "id": "C:using",
+      "entrypoint": "rxjs",
+      "export": "using",
+      "sources": [
+        "src/internal/observable/using.ts"
+      ],
+      "params": "resourceFactory, observableFactory",
+      "intent": "Tie an acquired resource to the lifetime of a single subscription.",
+      "state": "Resource r ← ∅. Successful setup flag ← false.",
+      "rules": [
+        [
+          "Start",
+          "r ← resourceFactory(). Let y ← observableFactory(r). Open innerFrom(y) if truthy, otherwise EMPTY. Register resource cleanup after subscription returns."
+        ],
+        [
+          "Source N(x), C, E(e)",
+          "Respectively emit(x), end, fail(e)."
+        ],
+        [
+          "Teardown after setup",
+          "Close source work and call r.unsubscribe() if r exists, including after synchronous termination."
+        ],
+        [
+          "Factory or conversion throws",
+          "fail(e). If this happens before registration, automatic resource cleanup is absent."
+        ]
+      ],
+      "edge": "Acquisition followed by a throwing observableFactory is a real exception to the usual resource lifetime rule. Guard partial setup in the factory.",
+      "trace": "Acquire r, open of(a) → N(a) C followed by release(r)."
+    }
+  ]
+}

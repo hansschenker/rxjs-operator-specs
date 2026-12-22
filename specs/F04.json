@@ -1,0 +1,174 @@
+{
+  "id": "F04",
+  "title": "Search and cardinality constraints",
+  "law": "The first witness suffices for first or find. A second witness disproves uniqueness. A last or unique witness generally needs completion for confirmation.",
+  "lifetime": "Private candidate and index. No time source beyond the input.",
+  "entries": [
+    {
+      "id": "P:first",
+      "entrypoint": "rxjs/operators",
+      "export": "first",
+      "sources": [
+        "src/internal/operators/first.ts"
+      ],
+      "params": "predicate?, defaultValue?",
+      "intent": "Stop as soon as the first match arrives.",
+      "state": "i ← 0. p ← predicate or always true. d ← second argument if supplied, else ∅.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If p(x,j,source) is truthy, emit(x), then end."
+        ],
+        [
+          "C, d ≠ ∅",
+          "emit(d), end"
+        ],
+        [
+          "C, d = ∅",
+          "fail(EmptyError)"
+        ]
+      ],
+      "edge": "The no-match error applies even to a nonempty source. Supplying undefined explicitly as the second argument changes that result to an emitted value.",
+      "trace": "Even predicate. N(1) N(2) N(4) C → N(2) C"
+    },
+    {
+      "id": "P:last",
+      "entrypoint": "rxjs/operators",
+      "export": "last",
+      "sources": [
+        "src/internal/operators/last.ts"
+      ],
+      "params": "predicate?, defaultValue?",
+      "intent": "Return the final match once no further match is possible.",
+      "state": "i ← 0, v ← ∅. p ← predicate or always true. d ← second argument if supplied, else ∅.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If p(x,j,source) is truthy, v ← x."
+        ],
+        [
+          "C, v ≠ ∅",
+          "emit(v), end"
+        ],
+        [
+          "C, v = ∅ and d ≠ ∅",
+          "emit(d), end"
+        ],
+        [
+          "C, v = ∅ and d = ∅",
+          "fail(EmptyError)"
+        ]
+      ],
+      "edge": "An error discards any stored match. A supplied undefined counts as a default. An unending source cannot confirm a last value.",
+      "trace": "Even predicate. N(2) N(4) N(5) C → N(4) C"
+    },
+    {
+      "id": "P:elementAt",
+      "entrypoint": "rxjs/operators",
+      "export": "elementAt",
+      "sources": [
+        "src/internal/operators/elementAt.ts"
+      ],
+      "params": "index, defaultValue?",
+      "intent": "Stop at one zero-based position.",
+      "state": "i ← 0, k ← index. d ← second argument if supplied, else ∅.",
+      "rules": [
+        [
+          "Construction, k < 0",
+          "Throw ArgumentOutOfRangeError before subscription."
+        ],
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If j === k, emit(x), then end."
+        ],
+        [
+          "C, d ≠ ∅",
+          "emit(d), end"
+        ],
+        [
+          "C, d = ∅",
+          "fail(ArgumentOutOfRangeError)"
+        ]
+      ],
+      "edge": "A non-integer positive index never matches an integer j. Passing undefined explicitly counts as supplying a default.",
+      "trace": "k = 1. N(a) N(b) N(c) C → N(b) C"
+    },
+    {
+      "id": "P:find",
+      "entrypoint": "rxjs/operators",
+      "export": "find",
+      "sources": [
+        "src/internal/operators/find.ts"
+      ],
+      "params": "predicate, thisArg?",
+      "intent": "Stop at a match and supply undefined if none is found.",
+      "state": "i ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If predicate.call(thisArg, x, j, source) is truthy, emit(x), then end."
+        ],
+        [
+          "C",
+          "emit(undefined), end"
+        ]
+      ],
+      "edge": "A matching undefined and the no-match result carry the same value. The former can end earlier.",
+      "trace": "Even predicate. N(1) N(3) C → N(undefined) C"
+    },
+    {
+      "id": "P:findIndex",
+      "entrypoint": "rxjs/operators",
+      "export": "findIndex",
+      "sources": [
+        "src/internal/operators/findIndex.ts"
+      ],
+      "params": "predicate, thisArg?",
+      "intent": "Stop at a match and report its zero-based position.",
+      "state": "i ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If predicate.call(thisArg, x, j, source) is truthy, emit(j), then end."
+        ],
+        [
+          "C",
+          "emit(−1), end"
+        ]
+      ],
+      "edge": "An empty source and a nonempty source without a match both yield −1 on completion.",
+      "trace": "Even predicate. N(1) N(6) N(4) C → N(1) C"
+    },
+    {
+      "id": "P:single",
+      "entrypoint": "rxjs/operators",
+      "export": "single",
+      "sources": [
+        "src/internal/operators/single.ts"
+      ],
+      "params": "predicate?",
+      "intent": "Require exactly one match across the whole source.",
+      "state": "i ← 0, v ← ∅. p ← predicate or always true.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If p(x,j,source) is truthy, set v ← x when v = ∅, otherwise fail(SequenceError) immediately."
+        ],
+        [
+          "C, v ≠ ∅",
+          "emit(v), end"
+        ],
+        [
+          "C, v = ∅ and i = 0",
+          "fail(EmptyError)"
+        ],
+        [
+          "C, v = ∅ and i > 0",
+          "fail(NotFoundError)"
+        ]
+      ],
+      "edge": "A second match disproves uniqueness early. A first match alone cannot prove uniqueness until completion.",
+      "trace": "Even predicate. N(2) N(4) C → E(SequenceError). N(3) C → E(NotFoundError)"
+    }
+  ]
+}

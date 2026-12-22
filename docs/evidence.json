@@ -1,0 +1,1846 @@
+{
+  "version": "7.8.2",
+  "revision": "e5351d02e225e275ac0e497c7b66eaa5f0c88791",
+  "counts": {
+    "families": 34,
+    "pipeable": 113,
+    "creation": 30,
+    "transport": 3,
+    "identities": 146,
+    "localRows": 669,
+    "focusedChecks": 241,
+    "comparedNames": 113,
+    "comparisons": 80738
+  },
+  "modelCounts": [
+    {
+      "file": "tests/selection-model.cjs",
+      "names": 38,
+      "runs": 31782
+    },
+    {
+      "file": "tests/branches-model.cjs",
+      "names": 33,
+      "runs": 19796
+    },
+    {
+      "file": "tests/control-model.cjs",
+      "names": 26,
+      "runs": 24576
+    },
+    {
+      "file": "tests/lifetime-model.cjs",
+      "names": 16,
+      "runs": 4584
+    }
+  ],
+  "results": {
+    "P:takeWhile": {
+      "checks": [
+        {
+          "label": "inclusive suffix contains only the first failing value",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 726,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:skipWhile": {
+      "checks": [
+        {
+          "label": "no predicate calls after first failure",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:take": {
+      "checks": [
+        {
+          "label": "bound preempts a later error and zero bypasses subscription",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 1089,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:skip": {
+      "checks": [
+        {
+          "label": "integer, fractional and nonpositive threshold",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 1089,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:map": {
+      "checks": [
+        {
+          "label": "indices restart for each subscription",
+          "file": "tests/selection.cjs"
+        },
+        {
+          "label": "projection exception ends upstream immediately",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:filter": {
+      "checks": [
+        {
+          "label": "rejections count toward the index",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:ignoreElements": {
+      "checks": [
+        {
+          "label": "drop all values but keep error and completion",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:mapTo": {
+      "checks": [
+        {
+          "label": "preserve the captured reference",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:pluck": {
+      "checks": [
+        {
+          "label": "null intermediate vs null leaf",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:distinctUntilChanged": {
+      "checks": [
+        {
+          "label": "compare with last accepted key, using strict equality by default",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:distinctUntilKeyChanged": {
+      "checks": [
+        {
+          "label": "read previous key from retained object",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:distinct": {
+      "checks": [
+        {
+          "label": "reset clears all keys, control completion does not clear",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 4665,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:pairwise": {
+      "checks": [
+        {
+          "label": "undefined is a valid previous value",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:first": {
+      "checks": [
+        {
+          "label": "stop at match, distinguish omitted default",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:last": {
+      "checks": [
+        {
+          "label": "wait for completion and discard on error",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:elementAt": {
+      "checks": [
+        {
+          "label": "missing index, explicit undefined fallback and negative index",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 1089,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:find": {
+      "checks": [
+        {
+          "label": "match can preempt error and no match emits undefined",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:findIndex": {
+      "checks": [
+        {
+          "label": "index or minus one",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:single": {
+      "checks": [
+        {
+          "label": "uniqueness and three distinct failure modes",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:scan": {
+      "checks": [
+        {
+          "label": "seed presence changes first call and does not trigger emission",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 726,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:reduce": {
+      "checks": [
+        {
+          "label": "unseeded and explicitly seeded empty inputs",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 726,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:count": {
+      "checks": [
+        {
+          "label": "selected arrivals and empty input",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:min": {
+      "checks": [
+        {
+          "label": "empty input and equal-rank tie choose the later object",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:max": {
+      "checks": [
+        {
+          "label": "empty input and equal-rank tie choose the later object",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:toArray": {
+      "checks": [
+        {
+          "label": "fresh array per subscription and no flush on error",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:every": {
+      "checks": [
+        {
+          "label": "early counterexample and vacuous truth",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:isEmpty": {
+      "checks": [
+        {
+          "label": "one undefined suffices to decide false",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:defaultIfEmpty": {
+      "checks": [
+        {
+          "label": "only genuinely empty completion triggers the fallback",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:throwIfEmpty": {
+      "checks": [
+        {
+          "label": "factory runs only on empty completion",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:takeLast": {
+      "checks": [
+        {
+          "label": "only complete flushes and zero bypasses subscription",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 1089,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:skipLast": {
+      "checks": [
+        {
+          "label": "only emit when a successor displaces the oldest element",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 1089,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:startWith": {
+      "checks": [
+        {
+          "label": "a prefix can satisfy the subscriber before source activation",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy scheduler defers the appropriate phase",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 12,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:endWith": {
+      "checks": [
+        {
+          "label": "only normal completion releases the suffix",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy scheduler defers the appropriate phase",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 12,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:of": {
+      "checks": [
+        {
+          "label": "an array argument remains a single value and no arguments complete empty",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:range": {
+      "checks": [
+        {
+          "label": "one-argument, start/count, and nonpositive count cases",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:EMPTY": {
+      "checks": [
+        {
+          "label": "synchronous completion with no values",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:NEVER": {
+      "checks": [
+        {
+          "label": "stays active until silent cancellation",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:throwError": {
+      "checks": [
+        {
+          "label": "factory is evaluated independently per activation",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:pairs": {
+      "checks": [
+        {
+          "label": "enumerable own entries are captured at construction",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:empty": {
+      "checks": [
+        {
+          "label": "scheduled completion can be cancelled before execution",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:never": {
+      "checks": [
+        {
+          "label": "the legacy factory returns the silent singleton",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:from": {
+      "checks": [
+        {
+          "label": "prioritizes array-like inputs over iterables and closes iterators on early stop",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "asynchronous input completion and cancellation suppressing late value delivery",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:scheduled": {
+      "checks": [
+        {
+          "label": "deferred iterator setup and return on early termination",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "cancelling before activation avoids connecting to an observable",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:defer": {
+      "checks": [
+        {
+          "label": "per-subscription input selection and factory errors",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:iif": {
+      "checks": [
+        {
+          "label": "only the selected input is connected at each activation",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:bindCallback": {
+      "checks": [
+        {
+          "label": "one invocation per result shared across subscriptions, including late arrivals",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "the last synchronous result is retained until the function returns",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "a synchronous throw reaches the first subscriber and can leave later subscribers waiting",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:bindNodeCallback": {
+      "checks": [
+        {
+          "label": "null or undefined denotes success and false is a non-null error",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:fromEvent": {
+      "checks": [
+        {
+          "label": "one listener per subscriber with scalar, tuple and zero-argument delivery",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:fromEventPattern": {
+      "checks": [
+        {
+          "label": "removal receives the registration token and original handler",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:timer": {
+      "checks": [
+        {
+          "label": "Date deadline, negative delay clamp and recurring ticks",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:interval": {
+      "checks": [
+        {
+          "label": "the first tick waits one period and cancellation stops all later work",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "C:animationFrames": {
+      "checks": [
+        {
+          "label": "each subscription owns its clock origin and pending frame",
+          "file": "tests/transport.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:observeOn": {
+      "checks": [
+        {
+          "label": "schedules errors and next values independently",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "cancellation removes scheduled notifications",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:subscribeOn": {
+      "checks": [
+        {
+          "label": "early live values are missed and later ones are forwarded immediately",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "early cancellation prevents source activation",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:timestamp": {
+      "checks": [
+        {
+          "label": "samples the supplied clock at each arrival",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:timeInterval": {
+      "checks": [
+        {
+          "label": "measures from subscription then from the previous arrival",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:takeUntil": {
+      "checks": [
+        {
+          "label": "synchronous notifier emission or error prevents activation",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 4665,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:skipUntil": {
+      "checks": [
+        {
+          "label": "first control value opens the gate and detaches the control source",
+          "file": "tests/selection.cjs"
+        },
+        {
+          "label": "synchronous notifier error still permits a source subscribe attempt",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 4665,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:debounce": {
+      "checks": [
+        {
+          "label": "an empty duration leaves a candidate until source completion",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "replacing a duration tears down the old control",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:debounceTime": {
+      "checks": [
+        {
+          "label": "waits from the latest arrival then flushes on completion",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a synchronous zero-delay scheduler can fire before handle assignment",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "three-clock example with early registration of the event at 8",
+          "file": "tests/derivations.cjs"
+        },
+        {
+          "label": "three-clock example with late registration of the event at 8",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:throttle": {
+      "checks": [
+        {
+          "label": "trailing delivery reopens a gate even without a new source value",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a duration that only completes cannot release a trailing value",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a synchronous nonterminating duration can leave a gate active",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "downstream take(1) can close before the inline user function runs",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 3072,
+      "model": "tests/control-model.cjs"
+    },
+    "P:throttleTime": {
+      "checks": [
+        {
+          "label": "defaults to leading only and does not wait on completion",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "trailing only waits for the outstanding deadline",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 3072,
+      "model": "tests/control-model.cjs"
+    },
+    "P:audit": {
+      "checks": [
+        {
+          "label": "waits for the duration after source completion",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "empty durations silently discard the candidate",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:auditTime": {
+      "checks": [
+        {
+          "label": "later arrivals leave the first deadline intact",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "manual cancellation cancels even a post-completion timer",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "three-clock example with early registration of the event at 8",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:sample": {
+      "checks": [
+        {
+          "label": "a completed control leaves source completion in charge",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:sampleTime": {
+      "checks": [
+        {
+          "label": "no repeated or final sample without a fresh tick and value",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "three-clock example with early registration of the event at 8",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:delay": {
+      "checks": [
+        {
+          "label": "holds completion until all scheduled values arrive",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "error preempts all pending values",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a Date sets a common deadline",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:delayWhen": {
+      "checks": [
+        {
+          "label": "durations can reorder and suppress individual values",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "subscription gate completion admits the source",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:timeout": {
+      "checks": [
+        {
+          "label": "timeout teardown clears lastValue before the factory reads it",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "default timeout is an error",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "inline zero deadline can activate a fallback after synchronous empty completion",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:timeoutWith": {
+      "checks": [
+        {
+          "label": "a numeric timeout switches to an unmonitored fallback",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a Date only limits the first arrival",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "inline zero deadline can activate a fallback after synchronous empty completion",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:bufferCount": {
+      "checks": [
+        {
+          "label": "overlap and final partial arrays in opening order",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:buffer": {
+      "checks": [
+        {
+          "label": "an empty boundary batch and a final residual batch",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "source activation precedes the notifier",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:bufferTime": {
+      "checks": [
+        {
+          "label": "capacity restarts the clock in contiguous mode",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "periodic openings can overlap",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:bufferToggle": {
+      "checks": [
+        {
+          "label": "a closing completion leaves its batch open",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "synchronous repeated close signals can duplicate the same batch",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:bufferWhen": {
+      "checks": [
+        {
+          "label": "an empty successor control leaves the current batch pending",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:windowCount": {
+      "checks": [
+        {
+          "label": "a full final window can trigger an empty successor",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:window": {
+      "checks": [
+        {
+          "label": "a closing signal completes one live stream before publication of the next",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "boundary error reaches inner and outer in that order",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:windowTime": {
+      "checks": [
+        {
+          "label": "capacity restarts the deadline in contiguous mode",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "outer cancellation closes the timer without an inner completion",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:windowToggle": {
+      "checks": [
+        {
+          "label": "empty closing streams retain a live window",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "an openings error terminates only the outer stream",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a closer error reaches every active window",
+          "file": "tests/control.cjs"
+        },
+        {
+          "label": "a synchronous closer can emit and then error before registration returns",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "P:windowWhen": {
+      "checks": [
+        {
+          "label": "closing completion alone rotates the live stream",
+          "file": "tests/control.cjs"
+        }
+      ],
+      "comparisons": 768,
+      "model": "tests/control-model.cjs"
+    },
+    "C:combineLatest": {
+      "checks": [
+        {
+          "label": "a completed populated input contributes its last value to every later tuple",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "an empty input prevents tuples but does not itself end an active join",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:combineLatestWith": {
+      "checks": [
+        {
+          "label": "keep the last value after completion and wait for all inputs",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "an array in the sole argument position expands into other inputs",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:combineLatest": {
+      "checks": [
+        {
+          "label": "keep the last value after completion and wait for all inputs",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "an array in the sole argument position expands into other inputs",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:zip": {
+      "checks": [
+        {
+          "label": "FIFO tuple matching drains a completed input before closing the other",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:zipWith": {
+      "checks": [
+        {
+          "label": "drain buffered heads and stop as soon as a tuple becomes impossible",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "treat a single array as a single iterable input",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:zip": {
+      "checks": [
+        {
+          "label": "drain buffered heads and stop as soon as a tuple becomes impossible",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "treat a single array as a single iterable input",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:forkJoin": {
+      "checks": [
+        {
+          "label": "last value per input exactly once and empty arity",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "empty completion closes active inputs, later setup can still run with a closed subscriber",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:withLatestFrom": {
+      "checks": [
+        {
+          "label": "source alone triggers once all other values exist",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:sequenceEqual": {
+      "checks": [
+        {
+          "label": "unequal final queues are sensitive to completion order in 7.8.2",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "pass the arriving element as the first comparator argument",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:concat": {
+      "checks": [
+        {
+          "label": "admission waits for successful completion and errors skip remaining inputs",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:concatWith": {
+      "checks": [
+        {
+          "label": "activation order with two live inputs and early delivery from the second",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:concat": {
+      "checks": [
+        {
+          "label": "activation order with two live inputs and early delivery from the second",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy scheduler defers the appropriate phase",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:merge": {
+      "checks": [
+        {
+          "label": "bounded overlap queues the next input until capacity becomes available",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:mergeWith": {
+      "checks": [
+        {
+          "label": "activation order with two live inputs and early delivery from the second",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:merge": {
+      "checks": [
+        {
+          "label": "activation order with two live inputs and early delivery from the second",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "the legacy concurrency bound includes the original source",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy scheduler defers the appropriate phase",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:race": {
+      "checks": [
+        {
+          "label": "the first value disconnects competitors before delivery",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "a synchronous empty winner prevents later activation and zero contestants stay silent",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:raceWith": {
+      "checks": [
+        {
+          "label": "synchronous completion can preempt later input subscriptions",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "first value closes the other candidate immediately",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:race": {
+      "checks": [
+        {
+          "label": "synchronous completion can preempt later input subscriptions",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "first value closes the other candidate immediately",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:mergeAll": {
+      "checks": [
+        {
+          "label": "a live second Branch competes before the first completes",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 2100,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:concatAll": {
+      "checks": [
+        {
+          "label": "a live second Branch competes before the first completes",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:switchAll": {
+      "checks": [
+        {
+          "label": "a live second Branch competes before the first completes",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:exhaustAll": {
+      "checks": [
+        {
+          "label": "a live second Branch competes before the first completes",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:exhaust": {
+      "checks": [
+        {
+          "label": "a live second Branch competes before the first completes",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:mergeMap": {
+      "checks": [
+        {
+          "label": "competing Branches, projection indices and completion barrier",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "downstream cancellation releases source and all active Branches silently",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy selector sees independent local indices for each Branch",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "bounded admission releases the oldest value on Branch completion",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "zero concurrency leaves a nonempty queue open indefinitely",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "search example tracks both connection intervals and delivered answers",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 2100,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:concatMap": {
+      "checks": [
+        {
+          "label": "competing Branches, projection indices and completion barrier",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "downstream cancellation releases source and all active Branches silently",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy selector sees independent local indices for each Branch",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "a queued projection can fail during the previous Branch teardown",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "search example tracks both connection intervals and delivered answers",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:switchMap": {
+      "checks": [
+        {
+          "label": "competing Branches, projection indices and completion barrier",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "downstream cancellation releases source and all active Branches silently",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy selector sees independent local indices for each Branch",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "old Branch closes before projection of the replacement",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "search example tracks both connection intervals and delivered answers",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:exhaustMap": {
+      "checks": [
+        {
+          "label": "competing Branches, projection indices and completion barrier",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "downstream cancellation releases source and all active Branches silently",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy selector sees independent local indices for each Branch",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "search example tracks both connection intervals and delivered answers",
+          "file": "tests/derivations.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:flatMap": {
+      "checks": [
+        {
+          "label": "competing Branches, projection indices and completion barrier",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "downstream cancellation releases source and all active Branches silently",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "legacy selector sees independent local indices for each Branch",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:mergeMapTo": {
+      "checks": [
+        {
+          "label": "connect repeatedly to the same completed or live input",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 80,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:concatMapTo": {
+      "checks": [
+        {
+          "label": "connect repeatedly to the same completed or live input",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 80,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:switchMapTo": {
+      "checks": [
+        {
+          "label": "connect repeatedly to the same completed or live input",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 80,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:combineLatestAll": {
+      "checks": [
+        {
+          "label": "collect all Branches before opening and project ordered pairs",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "an outer failure discards unopened inputs",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:zipAll": {
+      "checks": [
+        {
+          "label": "collect all Branches before opening and project ordered pairs",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "an outer failure discards unopened inputs",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:combineAll": {
+      "checks": [
+        {
+          "label": "collect all Branches before opening and project ordered pairs",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "an outer failure discards unopened inputs",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 248,
+      "model": "tests/branches-model.cjs"
+    },
+    "C:generate": {
+      "checks": [
+        {
+          "label": "condition precedes projection and iteration stops on cancellation",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:expand": {
+      "checks": [
+        {
+          "label": "recurse synchronously or queue for a single active slot",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "queued scheduled admission can be cancelled by completion",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "a deferred projection exception can escape through the scheduler",
+          "file": "tests/boundaries.cjs"
+        },
+        {
+          "label": "downstream take(1) can close before the inline user function runs",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 62,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:mergeScan": {
+      "checks": [
+        {
+          "label": "overlap reads shared state at admission and writes by arrival",
+          "file": "tests/branches.cjs"
+        }
+      ],
+      "comparisons": 2100,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:switchScan": {
+      "checks": [
+        {
+          "label": "a replacement reads the most recent committed state",
+          "file": "tests/branches.cjs"
+        },
+        {
+          "label": "replace before projection and carry forward the last accepted result",
+          "file": "tests/boundaries.cjs"
+        }
+      ],
+      "comparisons": 1050,
+      "model": "tests/branches-model.cjs"
+    },
+    "P:groupBy": {
+      "checks": [
+        {
+          "label": "duration expires one generation and the next value reopens its key",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "a subscribed group can outlive outer cancellation",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "a failed duration errors one group only",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 93,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "C:partition": {
+      "checks": [
+        {
+          "label": "two outputs subscribe independently and have separate indices",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:partition": {
+      "checks": [
+        {
+          "label": "two independent subscriptions with local indices",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 726,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:catchError": {
+      "checks": [
+        {
+          "label": "synchronous source teardown precedes replacement activation",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "an ordinary replacement error escapes the handler",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 93,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:retry": {
+      "checks": [
+        {
+          "label": "the count bounds additional runs, preserving earlier values",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "reset after a value renews the budget",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "empty delay ends successfully and silent delay is cancellable",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 279,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:retryWhen": {
+      "checks": [
+        {
+          "label": "controller completion immediately closes a running retry",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "independent control pulses can produce overlapping runs",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 279,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "C:onErrorResumeNext": {
+      "checks": [
+        {
+          "label": "advances after error, completion or invalid input conversion",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "cancellation can invoke future setup and teardown with closed subscribers",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:onErrorResumeNextWith": {
+      "checks": [
+        {
+          "label": "pipeable alias continues through errors and empty inputs",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "closing can still invoke a queued factory without delivery",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 93,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:repeat": {
+      "checks": [
+        {
+          "label": "the count includes the initial run and zero avoids it",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 279,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:repeatWhen": {
+      "checks": [
+        {
+          "label": "wait for an active repeat after its controller completes",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 279,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:materialize": {
+      "checks": [
+        {
+          "label": "both terminals become data followed by completion",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:dematerialize": {
+      "checks": [
+        {
+          "label": "a terminal tag closes before later tags",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:finalize": {
+      "checks": [
+        {
+          "label": "exactly once on complete, error and repeated cancellation",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "P:tap": {
+      "checks": [
+        {
+          "label": "cancellation hooks differ from natural termination",
+          "file": "tests/selection.cjs"
+        },
+        {
+          "label": "hook throw before and after installation",
+          "file": "tests/selection.cjs"
+        }
+      ],
+      "comparisons": 363,
+      "model": "tests/selection-model.cjs"
+    },
+    "C:using": {
+      "checks": [
+        {
+          "label": "tears down source before resource on cancellation exactly once",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "a throwing observable factory exits before resource teardown is registered",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:connect": {
+      "checks": [
+        {
+          "label": "two selector branches attached before one synchronous run",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "an already finished selector still allows source setup",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 93,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "C:connectable": {
+      "checks": [
+        {
+          "label": "manual connection sharing and a new subject on default disconnect",
+          "file": "tests/sources.cjs"
+        },
+        {
+          "label": "disabling reset preserves previous listeners across manual reconnects",
+          "file": "tests/sources.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "P:multicast": {
+      "checks": [
+        {
+          "label": "factory mode provides a new subject after terminal",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:refCount": {
+      "checks": [
+        {
+          "label": "legacy connection lasts from first join to final leave",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:share": {
+      "checks": [
+        {
+          "label": "default shares one live run, disconnects at zero and resets",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "a new live subscriber cancels a pending reset at zero",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "a terminal reset still waits when a late listener joins",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:shareReplay": {
+      "checks": [
+        {
+          "label": "completed values expire at the boundary without reconnecting",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "zero-client policy is independent of replay size",
+          "file": "tests/lifetime.cjs"
+        },
+        {
+          "label": "an error releases the failed cache for a later client",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:publish": {
+      "checks": [
+        {
+          "label": "manual publication retains only the terminal for late listeners",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:publishBehavior": {
+      "checks": [
+        {
+          "label": "seed precedes connect and late clients get only completion",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:publishLast": {
+      "checks": [
+        {
+          "label": "successful completion releases the last value even to late listeners",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "P:publishReplay": {
+      "checks": [
+        {
+          "label": "a fixed replay subject retains a value and the error",
+          "file": "tests/lifetime.cjs"
+        }
+      ],
+      "comparisons": 387,
+      "model": "tests/lifetime-model.cjs"
+    },
+    "X:fromFetch": {
+      "checks": [
+        {
+          "label": "each subscription owns an abort signal until the response is delivered",
+          "file": "tests/transport.cjs"
+        },
+        {
+          "label": "an unfinished selector keeps the request abortable after headers",
+          "file": "tests/transport.cjs"
+        },
+        {
+          "label": "request rejection fails the observer",
+          "file": "tests/transport.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "X:ajax": {
+      "checks": [
+        {
+          "label": "normal load, optional download progress and silent subscriber cancellation",
+          "file": "tests/transport.cjs"
+        },
+        {
+          "label": "HTTP failure and timeout yield distinct error types",
+          "file": "tests/transport.cjs"
+        }
+      ],
+      "comparisons": 0
+    },
+    "X:webSocket": {
+      "checks": [
+        {
+          "label": "queue outbound values, multicast inbound values and close on final unsubscribe",
+          "file": "tests/transport.cjs"
+        },
+        {
+          "label": "clean socket closure completes and an unclean closure fails",
+          "file": "tests/transport.cjs"
+        }
+      ],
+      "comparisons": 0
+    }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "id": "F26",
+  "title": "Error recovery and error-driven resubscription",
+  "law": "Failure can choose replacement, request a new attempt, or advance to another description. Values already delivered remain visible.",
+  "lifetime": "Each result owns attempt and control subscriptions. A delay can use a clock or an external notifier.",
+  "entries": [
+    {
+      "id": "P:catchError",
+      "entrypoint": "rxjs/operators",
+      "export": "catchError",
+      "sources": [
+        "src/internal/operators/catchError.ts"
+      ],
+      "params": "selector(error, caught)",
+      "intent": "Choose a replacement when the source fails.",
+      "state": "Mode ← source. caught = catchError(selector)(source), a description available to the selector.",
+      "rules": [
+        [
+          "N(x) in either mode",
+          "emit(x)."
+        ],
+        [
+          "E(e) in source mode",
+          "Evaluate selector(e,caught) once and adapt its result. Close the failed attempt, set mode ← replacement and open the result."
+        ],
+        [
+          "C in either mode",
+          "end."
+        ],
+        [
+          "Selector throws, invalid result or replacement E(f)",
+          "fail(f)."
+        ]
+      ],
+      "edge": "For synchronous failure, wait for the source subscription call to return and teardown to run before opening the replacement. Returning caught installs the handler again. An ordinary replacement is outside this handler.",
+      "trace": "N(a) E(e), selector returns of(b) → N(a) N(b) C."
+    },
+    {
+      "id": "P:retry",
+      "entrypoint": "rxjs/operators",
+      "export": "retry",
+      "sources": [
+        "src/internal/operators/retry.ts"
+      ],
+      "params": "count = ∞ or {count, delay?, resetOnSuccess = false}",
+      "intent": "After failure, make a fresh attempt within an error budget.",
+      "state": "r ← 0 retries used, mode ← running, gate ← ∅. count is the number of extra attempts.",
+      "rules": [
+        [
+          "N(x)",
+          "If resetOnSuccess then r ← 0. emit(x)."
+        ],
+        [
+          "E(e) when r ≥ count",
+          "fail(e)."
+        ],
+        [
+          "E(e) when r < count",
+          "r ← r+1. Without delay, restart after teardown. Otherwise mode ← waiting and open timer(delay) or delay(e,r) as gate."
+        ],
+        [
+          "gate.N(_)",
+          "close(gate), restart."
+        ],
+        [
+          "gate.C without a value",
+          "end."
+        ],
+        [
+          "gate.E(f)",
+          "fail(f)."
+        ],
+        [
+          "restart",
+          "Close the old attempt before setting mode ← running and opening source again. Defer a synchronous restart until the old subscribe call returns."
+        ],
+        [
+          "C",
+          "end."
+        ]
+      ],
+      "edge": "count ≤ 0 leaves the first subscription intact. A numeric delay uses asyncScheduler, including zero. Each attempt can repeat values already delivered. Continuous success before each error can renew the budget indefinitely.",
+      "trace": "retry(1) on attempts [N(a) E(e)] and [N(a) C] → N(a) N(a) C."
+    },
+    {
+      "id": "P:retryWhen",
+      "entrypoint": "rxjs/operators",
+      "export": "retryWhen",
+      "sources": [
+        "src/internal/operators/retryWhen.ts"
+      ],
+      "params": "notifier(errors)",
+      "intent": "Let a single control stream decide when to retry failed attempts.",
+      "state": "errors and control h ← ∅. Handle p ← ∅. Pending synchronous restart b ← false.",
+      "rules": [
+        [
+          "Start or restart",
+          "Assign p only when open(source) returns. If b then close(p), clear p and b and restart."
+        ],
+        [
+          "N(x)",
+          "emit(x)."
+        ],
+        [
+          "E(e)",
+          "On the first failure create errors as a Subject and open notifier(errors) as h. Send e as a value to errors."
+        ],
+        [
+          "h.N(_)",
+          "If p exists, restart immediately. Otherwise b ← true."
+        ],
+        [
+          "h.C or source C",
+          "end, including when a retry is running."
+        ],
+        [
+          "h.E(f)",
+          "fail(f)."
+        ]
+      ],
+      "edge": "The notifier is created once. Multiple immediate signals before the first handle exists coalesce. An independent notifier can trigger overlapping attempts once a handle exists. The old handle is still visible during assignment.",
+      "trace": "Source E(e), h.N(tick), second attempt N(ok) C → N(ok) C. A silent h leaves the result open."
+    },
+    {
+      "id": "C:onErrorResumeNext",
+      "entrypoint": "rxjs",
+      "export": "onErrorResumeNext",
+      "sources": [
+        "src/internal/observable/onErrorResumeNext.ts"
+      ],
+      "params": "array or ...inputs",
+      "intent": "Concatenate inputs, continuing even when one fails.",
+      "state": "List L ← normalized arguments. Index i ← 0. One active input b at a time.",
+      "rules": [
+        [
+          "Start or advance",
+          "At i = |L| end. Otherwise take L[i], increment i and subscribe. If adaptation throws, advance immediately."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C or b.E(e)",
+          "Suppress terminal and advance from finalization."
+        ],
+        [
+          "U",
+          "Close b and stop downstream delivery. Its finalizer can still attempt remaining inputs with closed subscribers."
+        ]
+      ],
+      "edge": "Zero inputs complete immediately. An error never reopens a prior input. A silent input can prevent advancement until cancellation.",
+      "trace": "onErrorResumeNext(throwError(f),of(7)) → N(7) C."
+    },
+    {
+      "id": "P:onErrorResumeNextWith",
+      "entrypoint": "rxjs/operators",
+      "export": "onErrorResumeNext",
+      "sources": [
+        "src/internal/operators/onErrorResumeNextWith.ts",
+        "src/internal/observable/onErrorResumeNext.ts"
+      ],
+      "params": "...others or [others]",
+      "intent": "Continue with the next input after either kind of terminal signal.",
+      "state": "List L ← [source, ...normalizedOthers]. Cursor i ← 0. Current input b ← ∅.",
+      "rules": [
+        [
+          "Start or advance",
+          "If i = |L| then end. Otherwise take L[i], increment i, adapt and open it as b. Skip an input whose conversion throws."
+        ],
+        [
+          "b.N(x)",
+          "emit(x)."
+        ],
+        [
+          "b.C or b.E(_)",
+          "Suppress the terminal signal. Advance from the input finalizer."
+        ],
+        [
+          "U",
+          "Stop delivery and close b. Its finalizer can still attempt remaining subscriptions with closed subscribers."
+        ]
+      ],
+      "edge": "The pipeable export is onErrorResumeNext in rxjs/operators and onErrorResumeNextWith at the root. Advancing from teardown means cancellation can still invoke a later factory.",
+      "trace": "Source N(a) E(e), next EMPTY, last of(b) → N(a) N(b) C."
+    }
+  ]
+}

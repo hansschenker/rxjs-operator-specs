@@ -1,0 +1,108 @@
+{
+  "id": "F06",
+  "title": "Boolean queries and empty-input policies",
+  "law": "A counterexample can settle every immediately. Absence can only be inferred when the relevant sequence has ended.",
+  "lifetime": "Private observation. Time passing alone never proves emptiness.",
+  "entries": [
+    {
+      "id": "P:every",
+      "entrypoint": "rxjs/operators",
+      "export": "every",
+      "sources": [
+        "src/internal/operators/every.ts"
+      ],
+      "params": "predicate, thisArg?",
+      "intent": "Check whether all values satisfy a condition.",
+      "state": "i ← 0.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If predicate.call(thisArg, x, j, source) is falsy, emit(false), then end."
+        ],
+        [
+          "C",
+          "emit(true), end"
+        ]
+      ],
+      "edge": "A single counterexample suffices. Empty completion proves true. A never-ending sequence of successes gives no verdict.",
+      "trace": "Even predicate. N(2) N(3) E(e) → N(false) C"
+    },
+    {
+      "id": "P:isEmpty",
+      "entrypoint": "rxjs/operators",
+      "export": "isEmpty",
+      "sources": [
+        "src/internal/operators/isEmpty.ts"
+      ],
+      "params": "none",
+      "intent": "Decide whether the source completes with zero values.",
+      "state": "No retained data while waiting for the first notification.",
+      "rules": [
+        [
+          "N(x)",
+          "emit(false), end"
+        ],
+        [
+          "C",
+          "emit(true), end"
+        ]
+      ],
+      "edge": "An initial error gives no boolean. Without any notification the decision remains pending.",
+      "trace": "N(undefined) E(e) → N(false) C. C → N(true) C"
+    },
+    {
+      "id": "P:defaultIfEmpty",
+      "entrypoint": "rxjs/operators",
+      "export": "defaultIfEmpty",
+      "sources": [
+        "src/internal/operators/defaultIfEmpty.ts"
+      ],
+      "params": "defaultValue",
+      "intent": "Supply one fallback only when the source completes without a value.",
+      "state": "seen ← false, d ← defaultValue.",
+      "rules": [
+        [
+          "N(x)",
+          "seen ← true, emit(x)"
+        ],
+        [
+          "C, seen",
+          "end"
+        ],
+        [
+          "C, ¬seen",
+          "emit(d), end"
+        ]
+      ],
+      "edge": "Even undefined is evidence of a value. An error, cancellation or indefinite silence cannot choose the fallback.",
+      "trace": "d = 9. C → N(9) C. N(undefined) C → N(undefined) C"
+    },
+    {
+      "id": "P:throwIfEmpty",
+      "entrypoint": "rxjs/operators",
+      "export": "throwIfEmpty",
+      "sources": [
+        "src/internal/operators/throwIfEmpty.ts"
+      ],
+      "params": "errorFactory?",
+      "intent": "Require at least one value by successful completion.",
+      "state": "seen ← false. f ← errorFactory or a factory returning a new EmptyError.",
+      "rules": [
+        [
+          "N(x)",
+          "seen ← true, emit(x)"
+        ],
+        [
+          "C, seen",
+          "end"
+        ],
+        [
+          "C, ¬seen",
+          "e ← f(), fail(e)"
+        ]
+      ],
+      "edge": "The factory runs only on empty completion. An upstream error propagates unchanged.",
+      "trace": "C → E(EmptyError). N(0) C → N(0) C"
+    }
+  ]
+}

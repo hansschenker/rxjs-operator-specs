@@ -1,0 +1,160 @@
+{
+  "id": "F05",
+  "title": "Folding and aggregation",
+  "law": "With a common seed and pure reducer, the final scan value on a nonempty, successfully completed input equals the reduce value. A seed can change the empty result.",
+  "lifetime": "One accumulator per subscription. Mutable seed objects can still be shared by reference.",
+  "entries": [
+    {
+      "id": "P:scan",
+      "entrypoint": "rxjs/operators",
+      "export": "scan",
+      "sources": [
+        "src/internal/operators/scan.ts",
+        "src/internal/operators/scanInternals.ts"
+      ],
+      "params": "accumulator, seed?",
+      "intent": "Emit the updated state on each arrival.",
+      "state": "i ← 0. a ← seed if supplied, else ∅. f ← accumulator.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If a = ∅, set a ← x. Otherwise a ← f(a,x,j). Then emit(a)."
+        ],
+        [
+          "C",
+          "end"
+        ]
+      ],
+      "edge": "The seed alone triggers no output. Supplying undefined starts f at index 0. Omitting the seed makes the first value the initial output and the first call to f uses index 1.",
+      "trace": "Sum with seed 10. N(2) N(3) C → N(12) N(15) C"
+    },
+    {
+      "id": "P:reduce",
+      "entrypoint": "rxjs/operators",
+      "export": "reduce",
+      "sources": [
+        "src/internal/operators/reduce.ts",
+        "src/internal/operators/scanInternals.ts"
+      ],
+      "params": "accumulator, seed?",
+      "intent": "Compute one final state when the source completes.",
+      "state": "i ← 0. a ← seed if supplied, else ∅. f ← accumulator.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If a = ∅, set a ← x. Otherwise a ← f(a,x,j)."
+        ],
+        [
+          "C, a ≠ ∅",
+          "emit(a), end"
+        ],
+        [
+          "C, a = ∅",
+          "end"
+        ]
+      ],
+      "edge": "Empty completion emits an explicitly supplied seed, even undefined. Without a seed the first item initializes a and f starts with index 1. Error or U yields no accumulated value.",
+      "trace": "Sum with seed 10. N(2) N(3) C → N(15) C"
+    },
+    {
+      "id": "P:count",
+      "entrypoint": "rxjs/operators",
+      "export": "count",
+      "sources": [
+        "src/internal/operators/count.ts"
+      ],
+      "params": "predicate?",
+      "intent": "Report how many arrivals satisfy the optional condition.",
+      "state": "i ← 0, n ← 0. p ← predicate or always true.",
+      "rules": [
+        [
+          "N(x)",
+          "j ← i, i ← i + 1. If p(x,j) is truthy, n ← n + 1."
+        ],
+        [
+          "C",
+          "emit(n), end"
+        ]
+      ],
+      "edge": "Even an empty source produces a result of zero at completion. Error and cancellation produce no count.",
+      "trace": "Even predicate. N(2) N(3) N(4) C → N(2) C"
+    },
+    {
+      "id": "P:min",
+      "entrypoint": "rxjs/operators",
+      "export": "min",
+      "sources": [
+        "src/internal/operators/min.ts"
+      ],
+      "params": "comparer?",
+      "intent": "Retain the least candidate and emit it on completion.",
+      "state": "m ← ∅. keep(a,b) means comparer(a,b) < 0 if supplied, otherwise a < b.",
+      "rules": [
+        [
+          "N(x)",
+          "If m = ∅ or ¬keep(m,x), set m ← x."
+        ],
+        [
+          "C, m ≠ ∅",
+          "emit(m), end"
+        ],
+        [
+          "C, m = ∅",
+          "end"
+        ]
+      ],
+      "edge": "A tie chooses the later object. If the comparer yields NaN the < 0 test fails, so the later candidate wins that comparison.",
+      "trace": "N(4) N(1) N(3) C → N(1) C"
+    },
+    {
+      "id": "P:max",
+      "entrypoint": "rxjs/operators",
+      "export": "max",
+      "sources": [
+        "src/internal/operators/max.ts"
+      ],
+      "params": "comparer?",
+      "intent": "Retain the greatest candidate and emit it on completion.",
+      "state": "m ← ∅. keep(a,b) means comparer(a,b) > 0 if supplied, otherwise a > b.",
+      "rules": [
+        [
+          "N(x)",
+          "If m = ∅ or ¬keep(m,x), set m ← x."
+        ],
+        [
+          "C, m ≠ ∅",
+          "emit(m), end"
+        ],
+        [
+          "C, m = ∅",
+          "end"
+        ]
+      ],
+      "edge": "A tie chooses the later object. If the comparer yields NaN the > 0 test fails, so the later candidate wins that comparison.",
+      "trace": "N(4) N(1) N(3) C → N(4) C"
+    },
+    {
+      "id": "P:toArray",
+      "entrypoint": "rxjs/operators",
+      "export": "toArray",
+      "sources": [
+        "src/internal/operators/toArray.ts"
+      ],
+      "params": "none",
+      "intent": "Collect all values into one array in arrival order.",
+      "state": "A ← a fresh empty array per subscription.",
+      "rules": [
+        [
+          "N(x)",
+          "Append x to A."
+        ],
+        [
+          "C",
+          "emit(A), end"
+        ]
+      ],
+      "edge": "Empty completion emits []. An unbounded sequence can retain arbitrarily many values. A source error or U discards the array.",
+      "trace": "N(a) N(b) C → N([a,b]) C"
+    }
+  ]
+}

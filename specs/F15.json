@@ -1,0 +1,152 @@
+{
+  "id": "F15",
+  "title": "Window-end selection and sampling",
+  "law": "An audit interval is anchored by the first arrival. A sample boundary belongs to an independent clock or control stream.",
+  "lifetime": "Each subscription maintains its own candidate. The control can itself be shared.",
+  "entries": [
+    {
+      "id": "P:audit",
+      "entrypoint": "rxjs/operators",
+      "export": "audit",
+      "sources": [
+        "src/internal/operators/audit.ts"
+      ],
+      "params": "durationSelector d(x)",
+      "intent": "Use the first arrival to open a duration. Deliver the latest arrival on its first signal.",
+      "state": "Pending value p ← ∅, duration subscription D ← ∅, done ← false.",
+      "rules": [
+        [
+          "N(x)",
+          "p ← x. Only when D = ∅, install D and open(d(x)) as D."
+        ],
+        [
+          "D.N(_)",
+          "close(D). Set D ← ∅, move p to y and clear p. If y was present, emit(y). If done, end."
+        ],
+        [
+          "D.C without N",
+          "D ← ∅. No release. The old candidate cannot be delivered. If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If p = ∅ or D is absent or closed, end. Otherwise wait for D."
+        ],
+        [
+          "E(e) from source or D",
+          "Discard p and fail(e)."
+        ]
+      ],
+      "edge": "An empty duration suppresses that interval. A never-ending duration can keep the result open after source completion. U closes D silently.",
+      "trace": "d returns a timer of 4. a@1, b@2, C@3 → b@5, C@5."
+    },
+    {
+      "id": "P:auditTime",
+      "entrypoint": "rxjs/operators",
+      "export": "auditTime",
+      "sources": [
+        "src/internal/operators/auditTime.ts"
+      ],
+      "params": "duration Δ, scheduler S = asyncScheduler",
+      "intent": "Deliver the last value of a fixed interval anchored to its first arrival.",
+      "state": "p ← ∅, timer D ← ∅, done ← false. Equivalent to audit with a new timer(Δ,S) per interval.",
+      "rules": [
+        [
+          "N(x)",
+          "p ← x. If D = ∅, open(timer(Δ,S)) as D. An active deadline stays fixed."
+        ],
+        [
+          "D.N(_)",
+          "close(D). Clear D and p after saving p as y, then emit(y). If done, end."
+        ],
+        [
+          "C",
+          "done ← true. If D is inactive, end. Otherwise the timer still owns the pending release."
+        ],
+        [
+          "E(e) or U",
+          "Cancel D and discard p. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "No tick occurs during idle gaps. The next interval needs another arrival. A timer uses max(0,Δ) in scheduler units.",
+      "trace": "Δ = 4. a@1, b@2, C@3 → b@5, C@5. U@4 instead prevents both deliveries."
+    },
+    {
+      "id": "P:sample",
+      "entrypoint": "rxjs/operators",
+      "export": "sample",
+      "sources": [
+        "src/internal/operators/sample.ts"
+      ],
+      "params": "notifier G",
+      "intent": "On each control signal deliver at most one fresh source value.",
+      "state": "Candidate p ← ∅. The notifier has a separate subscription.",
+      "rules": [
+        [
+          "start",
+          "open(source) first, then subscribe to G."
+        ],
+        [
+          "N(x)",
+          "p ← x."
+        ],
+        [
+          "G.N(_) when p present",
+          "Save p as y, clear p, then emit(y)."
+        ],
+        [
+          "G.N(_) when p absent",
+          "Do nothing."
+        ],
+        [
+          "G.C",
+          "Retire G. Continue listening to the source."
+        ],
+        [
+          "C",
+          "Discard p and end."
+        ],
+        [
+          "E(e) from either input",
+          "Discard p and fail(e)."
+        ]
+      ],
+      "edge": "A synchronous finite source can finish before any control signal. A completed control can leave the result silent until the source terminates.",
+      "trace": "a@1, b@2, G.N and G.C@3, c@4, C@5 → b@3, C@5."
+    },
+    {
+      "id": "P:sampleTime",
+      "entrypoint": "rxjs/operators",
+      "export": "sampleTime",
+      "sources": [
+        "src/internal/operators/sampleTime.ts"
+      ],
+      "params": "period Δ, scheduler S = asyncScheduler",
+      "intent": "Deliver the latest fresh arrival at periodic ticks.",
+      "state": "p ← ∅, independent periodic clock G. Equivalent to sample(interval(Δ,S)).",
+      "rules": [
+        [
+          "start",
+          "open(source), then open(interval(Δ,S)) as G. The first tick is scheduled after max(0,Δ)."
+        ],
+        [
+          "N(x)",
+          "p ← x. The tick schedule is unchanged."
+        ],
+        [
+          "G.N(_)",
+          "If p is present, save it as y, clear p, then emit(y). Otherwise skip this tick."
+        ],
+        [
+          "C",
+          "Discard p, end and stop G."
+        ],
+        [
+          "E(e) or U",
+          "Stop G without releasing p. Only E(e) sends fail(e)."
+        ]
+      ],
+      "edge": "The clock starts independently of the first arrival. A tick consumes its candidate, so another tick requires a new arrival to emit.",
+      "trace": "Δ = 3. a@1, b@2, c@7, C@8 → b@3, C@8. The tick at 6 is silent."
+    }
+  ]
+}
